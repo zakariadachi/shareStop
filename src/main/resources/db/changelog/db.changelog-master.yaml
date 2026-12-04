@@ -16,3 +16,6 @@ databaseChangeLog:
 
   - include:
       file: db/changelog/006-create-reservation.yaml
+
+  - include:
+      file: db/changelog/007-create-utilisateur.yaml
