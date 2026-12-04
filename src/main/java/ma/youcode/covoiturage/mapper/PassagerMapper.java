@@ -11,10 +11,13 @@ import org.mapstruct.MappingTarget;
 public interface PassagerMapper {
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "utilisateur", ignore = true)
     Passager toEntity(PassagerRequestDTO dto);
 
+    @Mapping(target = "email", source = "utilisateur.email")
     PassagerResponseDTO toResponseDTO(Passager passager);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "utilisateur", ignore = true)
     void updateEntity(PassagerRequestDTO dto, @MappingTarget Passager passager);
 }
