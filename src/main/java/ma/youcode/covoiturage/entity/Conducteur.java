@@ -22,9 +22,6 @@ public class Conducteur {
     @Column(nullable = false, length = 100)
     private String prenom;
 
-    @Column(nullable = false, unique = true, length = 150)
-    private String email;
-
     @Column(nullable = false, length = 20)
     private String telephone;
 
@@ -33,4 +30,7 @@ public class Conducteur {
 
     @OneToMany(mappedBy = "conducteur")
     private List<Vehicule> vehicules;
+
+    @OneToOne(mappedBy = "conducteur")
+    private Utilisateur utilisateur;
 }
