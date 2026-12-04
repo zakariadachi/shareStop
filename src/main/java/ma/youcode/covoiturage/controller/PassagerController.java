@@ -28,21 +28,6 @@ public class PassagerController {
         this.passagerService = passagerService;
     }
 
-    @Operation(summary = "Créer un passager", description = "Enregistre un nouveau passager avec ses informations personnelles.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Passager créé avec succès",
-                    content = @Content(schema = @Schema(implementation = PassagerResponseDTO.class))),
-            @ApiResponse(responseCode = "400", description = "Données invalides (champs obligatoires manquants ou format incorrect)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "Conflit — un passager avec le même email existe déjà",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public PassagerResponseDTO creer(@Valid @RequestBody PassagerRequestDTO dto) {
-        return passagerService.creerPassager(dto);
-    }
-
     @Operation(summary = "Lister tous les passagers", description = "Retourne la liste complète de tous les passagers enregistrés.")
     @ApiResponse(responseCode = "200", description = "Liste des passagers retournée avec succès")
     @GetMapping
