@@ -7,8 +7,6 @@ import java.util.List;
 
 public interface ConducteurService {
 
-    ConducteurResponseDTO creerConducteur(ConducteurRequestDTO dto);
-
     ConducteurResponseDTO findById(Long id);
 
     List<ConducteurResponseDTO> findAll();
