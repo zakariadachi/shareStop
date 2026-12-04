@@ -7,5 +7,5 @@ import java.util.Optional;
 
 public interface PassagerRepository extends JpaRepository<Passager, Long> {
 
-    Optional<Passager> findByEmail(String email);
+    Optional<Passager> findByUtilisateur_Email(String email);
 }
