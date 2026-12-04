@@ -20,9 +20,9 @@ public class Passager {
     @Column(nullable = false, length = 100)
     private String prenom;
 
-    @Column(nullable = false, unique = true, length = 150)
-    private String email;
-
     @Column(nullable = false, length = 20)
     private String telephone;
+
+    @OneToOne(mappedBy = "passager")
+    private Utilisateur utilisateur;
 }
