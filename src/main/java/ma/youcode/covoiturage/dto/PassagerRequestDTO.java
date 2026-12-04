@@ -18,12 +18,6 @@ public record PassagerRequestDTO(
         @Size(max = 100)
         String prenom,
 
-        @Schema(description = "Adresse email unique", example = "sara.benjelloun@example.com")
-        @NotBlank(message = "L'email est obligatoire")
-        @Email(message = "L'adresse email est invalide")
-        @Size(max = 150)
-        String email,
-
         @Schema(description = "Numéro de téléphone", example = "+212698765432")
         @NotBlank(message = "Le téléphone est obligatoire")
         @Size(max = 20)
