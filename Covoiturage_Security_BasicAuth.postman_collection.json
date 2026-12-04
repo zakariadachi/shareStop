@@ -1,0 +1,267 @@
+{
+  "info": {
+    "name": "Covoiturage Security - Basic Auth Tests",
+    "description": "Collection Postman pour tester l'inscription et l'authentification Basic Auth (Scénarios 1 à 8 du cahier des charges).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "conducteurEmail", "value": "", "type": "string" },
+    { "key": "conducteurPassword", "value": "Password123!", "type": "string" },
+    { "key": "passagerEmail", "value": "", "type": "string" },
+    { "key": "passagerPassword", "value": "Password123!", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Scénario 1 - Inscription Conducteur Valide (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 201 Created', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "var json = pm.response.json();",
+              "pm.test('Sans mot de passe dans la réponse', function () {",
+              "    pm.expect(json).to.have.property('id');",
+              "    pm.expect(json).to.have.property('email');",
+              "    pm.expect(json).to.not.have.property('password');",
+              "});",
+              "pm.collectionVariables.set('conducteurEmail', json.email);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nom\": \"Alami\",\n  \"prenom\": \"Hamid\",\n  \"email\": \"hamid_{{$timestamp}}@test.ma\",\n  \"password\": \"{{conducteurPassword}}\",\n  \"telephone\": \"0612345678\",\n  \"numeroPermis\": \"PERM-{{$timestamp}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/register/conducteur",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "auth", "register", "conducteur"]
+        }
+      }
+    },
+    {
+      "name": "Scénario 2 - Inscription Passager Valide (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 201 Created', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "var json = pm.response.json();",
+              "pm.test('Sans mot de passe dans la réponse', function () {",
+              "    pm.expect(json).to.have.property('id');",
+              "    pm.expect(json).to.have.property('email');",
+              "    pm.expect(json).to.not.have.property('password');",
+              "});",
+              "pm.collectionVariables.set('passagerEmail', json.email);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nom\": \"Bennani\",\n  \"prenom\": \"Salma\",\n  \"email\": \"salma_{{$timestamp}}@test.ma\",\n  \"password\": \"{{passagerPassword}}\",\n  \"telephone\": \"0698765432\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/register/passager",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "auth", "register", "passager"]
+        }
+      }
+    },
+    {
+      "name": "Scénario 3 - Inscription Email Déjà Utilisé (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 409 Conflict', function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test('Code 409 dans ErrorResponse', function () {",
+              "    pm.expect(pm.response.json().code).to.eql(409);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nom\": \"Doublon\",\n  \"prenom\": \"Test\",\n  \"email\": \"{{conducteurEmail}}\",\n  \"password\": \"Password123!\",\n  \"telephone\": \"0600000000\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/register/passager",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "auth", "register", "passager"]
+        }
+      }
+    },
+    {
+      "name": "Scénario 4 - Inscription Données Manquantes / Mot de passe court (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 400 Bad Request', function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test('Code 400 dans ErrorResponse', function () {",
+              "    pm.expect(pm.response.json().code).to.eql(400);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nom\": \"\",\n  \"prenom\": \"Salma\",\n  \"email\": \"email-invalide\",\n  \"password\": \"1234\",\n  \"telephone\": \"\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/register/passager",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "auth", "register", "passager"]
+        }
+      }
+    },
+    {
+      "name": "Scénario 6 - Endpoint Protégé avec Basic Auth Valide (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Retourne une liste de conducteurs', function () {",
+              "    pm.expect(pm.response.json()).to.be.an('array');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "{{conducteurEmail}}", "type": "string" },
+            { "key": "password", "value": "{{conducteurPassword}}", "type": "string" }
+          ]
+        },
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/conducteurs",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "conducteurs"]
+        }
+      }
+    },
+    {
+      "name": "Scénario 7 - Endpoint Protégé sans Authentification (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 401 Unauthorized', function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/conducteurs",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "conducteurs"]
+        }
+      }
+    },
+    {
+      "name": "Scénario 8 - Endpoint Protégé avec Mauvais Mot de Passe (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 401 Unauthorized', function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "{{conducteurEmail}}", "type": "string" },
+            { "key": "password", "value": "MauvaisMotDePasse", "type": "string" }
+          ]
+        },
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/conducteurs",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "conducteurs"]
+        }
+      }
+    },
+    {
+      "name": "Bonus - Accès Public Swagger / OpenAPI sans Auth (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v3/api-docs",
+          "host": ["{{baseUrl}}"],
+          "path": ["v3", "api-docs"]
+        }
+      }
+    }
+  ]
+}
