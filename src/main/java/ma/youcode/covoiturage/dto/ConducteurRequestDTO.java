@@ -17,12 +17,6 @@ public record ConducteurRequestDTO(
     @Size(max = 100, message = "Le prénom ne doit pas dépasser 100 caractères")
     String prenom,
 
-    @Schema(description = "Adresse email unique", example = "m.elalami@example.com")
-    @NotBlank(message = "L'email est obligatoire")
-    @Email(message = "L'adresse email est invalide")
-    @Size(max = 150, message = "L'email ne doit pas dépasser 150 caractères")
-    String email,
-
     @Schema(description = "Numéro de téléphone", example = "+212612345678")
     @NotBlank(message = "Le téléphone est obligatoire")
     @Size(max = 20, message = "Le téléphone ne doit pas dépasser 20 caractères")
