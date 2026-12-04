@@ -7,8 +7,6 @@ import java.util.List;
 
 public interface PassagerService {
 
-    PassagerResponseDTO creerPassager(PassagerRequestDTO dto);
-
     PassagerResponseDTO findById(Long id);
 
     List<PassagerResponseDTO> findAll();
