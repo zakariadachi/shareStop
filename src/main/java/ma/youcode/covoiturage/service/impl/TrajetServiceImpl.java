@@ -219,4 +219,17 @@ public class TrajetServiceImpl implements TrajetService {
                 pageable
         );
     }
+
+    @Override
+    public List<TrajetResponseDTO> trajetsDispo(Long capacity, String ville) {
+        return trajetRepository.findAll().stream()
+                .filter(t -> t.getPlacesProposees() - reservationRepository.compterPlacesReservees(
+                        t.getId(), StatutReservation.CONFIRMEE
+                ) >= capacity)
+                .filter(t -> t.getPointsArret().contains(ville))
+                .map(trajetMapper::toResponseDTO)
+                .toList();
+    }
+
+
 }
