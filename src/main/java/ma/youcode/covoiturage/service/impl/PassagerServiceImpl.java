@@ -30,16 +30,6 @@ public class PassagerServiceImpl implements PassagerService {
     }
 
     @Override
-    public PassagerResponseDTO creerPassager(PassagerRequestDTO dto) {
-        log.info("Création d'un passager avec l'email {}", dto.email());
-        Passager passager = passagerMapper.toEntity(dto);
-        Passager enregistre = passagerRepository.save(passager);
-        log.info("Passager ID {} créé avec succès", enregistre.getId());
-
-        return passagerMapper.toResponseDTO(enregistre);
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public PassagerResponseDTO findById(Long id) {
         Passager passager = passagerRepository.findById(id)
@@ -78,7 +68,7 @@ public class PassagerServiceImpl implements PassagerService {
     @Override
     @Transactional(readOnly = true)
     public PassagerResponseDTO findByEmail(String email) {
-        Passager passager = passagerRepository.findByEmail(email)
+        Passager passager = passagerRepository.findByUtilisateur_Email(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Passager introuvable"));
 
         return passagerMapper.toResponseDTO(passager);
