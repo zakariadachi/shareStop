@@ -31,18 +31,6 @@ public class ConducteurServiceImpl implements ConducteurService {
     }
 
     @Override
-    @Transactional
-    public ConducteurResponseDTO creerConducteur(ConducteurRequestDTO dto){
-        log.info("Création d'un nouveau conducteur avec l'email: {}", dto.email());
-        Conducteur conducteur = conducteurMapper.toEntity(dto);
-
-        Conducteur conducteurEnregistre = conducteurRepository.save(conducteur);
-
-        log.info("Conducteur créé avec succès, ID: {}", conducteurEnregistre.getId());
-        return  conducteurMapper.toResponseDTO(conducteurEnregistre);
-    }
-
-    @Override
     public ConducteurResponseDTO findById(Long id) throws ResourceNotFoundException {
         Conducteur conducteur = conducteurRepository.findById(id).orElseThrow(() -> {
             log.warn("Conducteur introuvable avec l'ID: {}", id);
@@ -78,7 +66,7 @@ public class ConducteurServiceImpl implements ConducteurService {
 
     @Override
     public List<ConducteurResponseDTO> rechercher(String query) {
-        return conducteurRepository.findByNomContainingIgnoreCaseOrEmailContainingIgnoreCase(query, query)
+        return conducteurRepository.findByNomContainingIgnoreCaseOrUtilisateur_EmailContainingIgnoreCase(query, query)
                 .stream()
                 .map(conducteurMapper::toResponseDTO)
                 .toList();
