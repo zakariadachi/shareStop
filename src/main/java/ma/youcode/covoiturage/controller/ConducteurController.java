@@ -28,21 +28,6 @@ public class ConducteurController {
         this.conducteurService = conducteurService;
     }
 
-    @Operation(summary = "Créer un conducteur", description = "Enregistre un nouveau conducteur avec ses informations personnelles et son numéro de permis.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Conducteur créé avec succès",
-                    content = @Content(schema = @Schema(implementation = ConducteurResponseDTO.class))),
-            @ApiResponse(responseCode = "400", description = "Données invalides (champs obligatoires manquants ou format incorrect)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "Conflit — un conducteur avec le même email existe déjà",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public ConducteurResponseDTO creerConducteur(@Valid @RequestBody ConducteurRequestDTO dto) {
-        return conducteurService.creerConducteur(dto);
-    }
-
     @Operation(summary = "Trouver un conducteur par ID", description = "Retourne les détails d'un conducteur à partir de son identifiant.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Conducteur trouvé",
