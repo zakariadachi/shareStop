@@ -7,5 +7,4 @@ import java.util.List;
 
 public interface ConducteurRepository extends JpaRepository<Conducteur, Long>{
 
-    List<Conducteur> findByNomContainingIgnoreCaseOrEmailContainingIgnoreCase(String nom, String email);
-}
+    List<Conducteur> findByNomContainingIgnoreCaseOrUtilisateur_EmailContainingIgnoreCase(String nom, String email);}
