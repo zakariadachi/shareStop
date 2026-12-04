@@ -1,0 +1,92 @@
+databaseChangeLog:
+  - changeSet:
+      id: 007-create-utilisateur
+      author: zakaria
+      changes:
+        - createTable:
+            tableName: utilisateurs
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+
+              - column:
+                  name: email
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+                    unique: true
+
+              - column:
+                  name: password
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: role
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: conducteur_id
+                  type: BIGINT
+                  constraints:
+                    nullable: true
+                    unique: true
+
+              - column:
+                  name: passager_id
+                  type: BIGINT
+                  constraints:
+                    nullable: true
+                    unique: true
+
+        - addForeignKeyConstraint:
+            baseTableName: utilisateurs
+            baseColumnNames: conducteur_id
+            referencedTableName: conducteurs
+            referencedColumnNames: id
+            constraintName: fk_utilisateurs_conducteur
+
+        - addForeignKeyConstraint:
+            baseTableName: utilisateurs
+            baseColumnNames: passager_id
+            referencedTableName: passagers
+            referencedColumnNames: id
+            constraintName: fk_utilisateurs_passager
+
+  - changeSet:
+      id: 007-migrate-existing-emails
+      author: zakaria
+      changes:
+        - sql:
+            sql: >
+              INSERT INTO utilisateurs (email, password, role, conducteur_id)
+              SELECT c.email, '$2a$10$MIGRATEDACCOUNTNEEDSNEWPASSWORD0000000000000000000000', 'CONDUCTEUR', c.id
+              FROM conducteurs c
+              WHERE c.email IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM utilisateurs u WHERE u.email = c.email);
+        - sql:
+            sql: >
+              INSERT INTO utilisateurs (email, password, role, passager_id)
+              SELECT p.email, '$2a$10$MIGRATEDACCOUNTNEEDSNEWPASSWORD0000000000000000000000', 'PASSAGER', p.id
+              FROM passagers p
+              WHERE p.email IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM utilisateurs u WHERE u.email = p.email);
+
+  - changeSet:
+      id: 007-drop-legacy-email-columns
+      author: zakaria
+      changes:
+        - dropColumn:
+            tableName: conducteurs
+            columnName: email
+        - dropColumn:
+            tableName: passagers
+            columnName: email
