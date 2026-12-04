@@ -1,99 +1,112 @@
 # Plateforme de Covoiturage Multi-Étapes
 
-Application backend développée avec **Java 17** et **Spring Boot 4**, permettant la gestion complète d'une plateforme de covoiturage multi-étapes avec calcul d'itinéraires intermédiaires, tarification proportionnelle, recherche avancée et gestion du cycle de vie des réservations.
+Application backend développée avec **Java 17** et **Spring Boot 4**, permettant la gestion complète d'une plateforme de covoiturage multi-étapes sécurisée avec **Spring Security (HTTP Basic Authentication & BCrypt)**.
 
 ---
 
 ## 🚀 Technologies utilisées
 
 - **Langage & Framework** : Java 17, Spring Boot 4.1.2
+- **Sécurité** : Spring Security, HTTP Basic Authentication, `BCryptPasswordEncoder`
 - **Accès aux données** : Spring Data JPA, Hibernate ORM
 - **Base de données** : PostgreSQL (Production), H2 Database (Tests)
-- **Gestion des migrations** : Liquibase
-- **Mapping & Modèles** : MapStruct 1.6.3, DTOs sous forme de Java Records, Lombok
-- **Validation** : Jakarta Bean Validation (Hibernate Validator)
+- **Migrations SQL** : Liquibase (`001` à `007-create-utilisateur.yaml`)
+- **Mapping & Modèles** : MapStruct 1.6.3, Java Records, Lombok
+- **Validation** : Jakarta Bean Validation
 - **Documentation API** : SpringDoc OpenAPI 3.1.1 (Swagger UI)
-- **Tests** : JUnit 5, Mockito, AssertJ, Postman
+- **Tests** : JUnit 5, Mockito, AssertJ, MockMvc, Postman
 
 ---
 
-## 📋 Fonctionnalités principales
+## 🔐 Authentification et Sécurité (Spring Security)
 
-### 1. Conducteurs & Véhicules
-- Enregistrement, consultation, mise à jour et recherche de conducteurs.
-- Gestion des véhicules avec validation de la capacité (entre 1 et 8 places).
-- Règle d'intégrité : un conducteur ne peut publier qu'avec ses propres véhicules.
-- Protection contre la suppression d'un véhicule rattaché à un trajet existant.
+### Rôle des composants de sécurité
+- **`SecurityConfig`** : Définit le bean `SecurityFilterChain` en mode `STATELESS`, désactive CSRF (API REST sans session), active `httpBasic()`, déclare `BCryptPasswordEncoder` et `DaoAuthenticationProvider`.
+- **`CustomUserDetailsService`** : Implémente `UserDetailsService` et charge l'utilisateur depuis PostgreSQL via `UtilisateurRepository.findByEmail(email)` en mappant son rôle (`ROLE_CONDUCTEUR` / `ROLE_PASSAGER`).
+- **`Utilisateur` & `Role`** : Entité centrale portant `email` (unique), `password` (hashé BCrypt) et `role` (`CONDUCTEUR` ou `PASSAGER`), liée en `@OneToOne` à `Conducteur` ou `Passager`.
+- **`AuthController` & `AuthServiceImpl`** : Exposent l'inscription publique, valident les données, vérifient l'unicité de l'email (`409 Conflict`), hashent le mot de passe avec BCrypt et attribuent automatiquement le rôle côté backend.
 
-### 2. Trajets multi-étapes
-- Publication de trajets composés d'au moins deux points d'arrêt ordonnés chronologiquement.
-- Règle tarifaire : le premier point d'arrêt a un prix de 0 DH, les étapes suivantes ont des prix cumulés strictement croissants.
-- Calcul dynamique en temps réel des places restantes (`placesProposees - placesReservees`).
-- Détermination automatique des villes extrêmes et de l'heure de départ.
+### Routes publiques vs Routes protégées
 
-### 3. Recherche multicritère paginée
-- Recherche par ville de départ, ville d'arrivée et date.
-- Prise en charge des segments intermédiaires (ex: Casablanca → Settat → Marrakech permet la recherche Settat → Marrakech).
-- Respect de l'ordre séquentiel des étapes (rejet des trajets en sens inverse).
-- Calcul dynamique du prix du tronçon (`prixArrivee - prixDepart`).
-- Filtrage optionnel par budget maximal (`prixMax`) et disponibilité des places.
+| Catégorie | Endpoints | Accès |
+|---|---|---|
+| **Authentification** | `POST /api/auth/register/conducteur`, `POST /api/auth/register/passager` | Public (`permitAll`) |
+| **Documentation** | `/swagger-ui/**`, `/swagger-ui.html`, `/v3/api-docs/**` | Public (`permitAll`) |
+| **Conducteurs** | `/api/conducteurs/**` | Authentifié (Basic Auth) |
+| **Passagers** | `/api/passagers/**` | Authentifié (Basic Auth) |
+| **Véhicules** | `/api/vehicules/**` | Authentifié (Basic Auth) |
+| **Trajets & Recherche** | `/api/trajets/**` | Authentifié (Basic Auth) |
+| **Réservations** | `/api/reservations/**` | Authentifié (Basic Auth) |
 
-### 4. Réservations & Annulation en cascade
-- Réservation de places entre deux points d'arrêt d'un même trajet avec calcul automatique du montant.
-- Passage automatique du statut du trajet à `COMPLET` lorsque la capacité est atteinte.
-- Annulation par le passager autorisée jusqu'à 24 heures avant le départ (remise en disponibilité des places et retour au statut `PUBLIE` si le trajet était complet).
-- Annulation d'un trajet par son conducteur avec annulation automatique en cascade de toutes les réservations confirmées.
+> **Note :** Les anciens endpoints `POST /api/conducteurs` et `POST /api/passagers` ont été remplacés par `/api/auth/register/conducteur` et `/api/auth/register/passager`.
+
+---
+
+## 📚 Documentation détaillée
+
+- [Dossier théorique complet Spring Security](docs/DOSSIER_SPRING_SECURITY.md)
+- [Flux complet Basic Auth & Diagramme de classes UML](docs/FLUX_BASIC_AUTH.md)
+- **Swagger UI** (une fois démarré) : [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
 
 ---
 
 ## 🛠️ Installation et Démarrage
 
-### Prérequis
-- Java JDK 17 ou supérieur
-- Maven 3.8+ (ou utiliser le wrapper `./mvnw`)
-- PostgreSQL démarré avec une base de données configurée
-
-### Configuration (`src/main/resources/application.yaml`)
-```yaml
-spring:
-  datasource:
-    url: jdbc:postgresql://localhost:5432/covoiturage_db
-    username: postgres
-    password: your_password
-  jpa:
-    hibernate:
-      ddl-auto: validate
-  liquibase:
-    change-log: classpath:db/changelog/db.changelog-master.yaml
-```
-
-### Lancement de l'application
 ```bash
 ./mvnw clean spring-boot:run
 ```
 
-L'application démarre par défaut sur le port `8080`.
+L'application démarre sur `http://localhost:8080`.
 
 ---
 
-## 📖 Documentation de l'API (Swagger UI)
+## 🧪 Tests avec cURL, Maven et Postman
 
-Une fois l'application lancée, la documentation interactive est consultable aux adresses :
-- **Swagger UI** : [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
-- **Spécification OpenAPI JSON** : [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs)
+### 1. Exemples cURL
 
----
+**Inscription d'un conducteur (Public - 201 Created) :**
+```bash
+curl -X POST http://localhost:8080/api/auth/register/conducteur \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nom": "Alami",
+    "prenom": "Hamid",
+    "email": "hamid@test.ma",
+    "password": "Password123!",
+    "telephone": "0612345678",
+    "numeroPermis": "PERM-1001"
+  }'
+```
 
-## 🧪 Tests
+**Inscription d'un passager (Public - 201 Created) :**
+```bash
+curl -X POST http://localhost:8080/api/auth/register/passager \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nom": "Bennani",
+    "prenom": "Salma",
+    "email": "salma@test.ma",
+    "password": "Password123!",
+    "telephone": "0698765432"
+  }'
+```
 
-### Tests unitaires et d'intégration (Maven)
-Pour exécuter la suite de tests automatisés :
+**Appel d'un endpoint protégé sans authentification (401 Unauthorized) :**
+```bash
+curl -i http://localhost:8080/api/conducteurs
+```
+
+**Appel d'un endpoint protégé avec Basic Auth valide (200 OK) :**
+```bash
+curl -i -u hamid@test.ma:Password123! http://localhost:8080/api/conducteurs
+```
+
+### 2. Tests automatisés Maven (JUnit 5, Mockito, MockMvc)
 ```bash
 ./mvnw clean test
 ```
 
-### Tests Postman
-La suite complète de tests fonctionnels et les 11 scénarios officiels sont disponibles dans les fichiers :
-- `Covoiturage_API_Complete_Tests.postman_collection.json` (98 tests automatisés)
-- `Covoiturage_API_Local.postman_environment.json`
-- Voir le guide détaillé dans [README_POSTMAN.md](README_POSTMAN.md).
+### 3. Tests Postman
+- **Collection Sécurité & Basic Auth (Scénarios 1 à 8)** : `Covoiturage_Security_BasicAuth.postman_collection.json`
+- **Environnement local** : `Covoiturage_API_Local.postman_environment.json`
+- **Collection métier complète** : `Covoiturage_API_Complete_Tests.postman_collection.json` (voir [README_POSTMAN.md](README_POSTMAN.md))
