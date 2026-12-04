@@ -9,6 +9,8 @@ import org.springframework.data.domain.Page;
 
 import org.springframework.data.domain.Pageable;
 
+import java.util.List;
+
 public interface TrajetService {
 
     TrajetResponseDTO creerTrajet(TrajetRequestDTO dto);
@@ -20,4 +22,6 @@ public interface TrajetService {
     void annulerTrajet(Long trajetId, Long conducteurId);
 
     Page<TrajetSearchProjection> rechercherTrajets(TrajetSearchRequestDTO dto, Pageable pageable);
+
+    List<TrajetResponseDTO> trajetsDispo(Long capacity, String ville);
 }
