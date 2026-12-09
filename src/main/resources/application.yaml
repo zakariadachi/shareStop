@@ -3,7 +3,7 @@ spring:
     name: covoiturage
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/covoiturage_db
+    url: jdbc:postgresql://localhost:5434/covoiturage_db
     username: covoiturage_user
     password: covoiturage_password
     driver-class-name: org.postgresql.Driver
@@ -21,5 +21,5 @@ spring:
     change-log: classpath:/db/changelog/db.changelog-master.yaml
 
 jwt:
-  secret: ${JWT_SECRET}
+  secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
   expiration: 900000
