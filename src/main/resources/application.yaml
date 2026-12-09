@@ -3,8 +3,8 @@ spring:
     name: covoiturage
 
   datasource:
-    url: jdbc:postgresql://localhost:5434/covoiturage_db
-    user_name: covoiturage_user
+    url: jdbc:postgresql://localhost:5432/covoiturage_db
+    username: covoiturage_user
     password: covoiturage_password
     driver-class-name: org.postgresql.Driver
 
@@ -17,6 +17,9 @@ spring:
       hibernate:
         format_sql: true
 
-
   liquibase:
     change-log: classpath:/db/changelog/db.changelog-master.yaml
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: 900000
