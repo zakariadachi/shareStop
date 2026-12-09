@@ -1,4 +1,3 @@
-
 package ma.youcode.covoiturage.service.impl;
 
 import lombok.RequiredArgsConstructor;
@@ -12,6 +11,11 @@ import ma.youcode.covoiturage.repository.ConducteurRepository;
 import ma.youcode.covoiturage.repository.PassagerRepository;
 import ma.youcode.covoiturage.repository.UtilisateurRepository;
 import ma.youcode.covoiturage.service.AuthService;
+import ma.youcode.covoiturage.security.JwtService;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,9 +32,14 @@ public class AuthServiceImpl implements AuthService {
     private final PassagerMapper passagerMapper;
     private final PasswordEncoder passwordEncoder;
 
+    // NEW DEPENDENCIES
+    private final AuthenticationManager authenticationManager;
+    private final JwtService jwtService;
+
     @Override
     @Transactional
-    public ConducteurResponseDTO registerConducteur(ConducteurRegisterRequestDTO dto) {
+    public ConducteurResponseDTO registerConducteur(
+            ConducteurRegisterRequestDTO dto) {
 
         if (utilisateurRepository.existsByEmail(dto.email())) {
             throw new BusinessRuleException("Cet email est déjà utilisé");
@@ -61,7 +70,8 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public PassagerResponseDTO registerPassager(PassagerRegisterRequestDTO dto) {
+    public PassagerResponseDTO registerPassager(
+            PassagerRegisterRequestDTO dto) {
 
         if (utilisateurRepository.existsByEmail(dto.email())) {
             throw new BusinessRuleException("Cet email est déjà utilisé");
@@ -87,5 +97,24 @@ public class AuthServiceImpl implements AuthService {
         log.info("Inscription du passager avec l'email : {}", dto.email());
 
         return passagerMapper.toResponseDTO(passager);
+    }
+
+    @Override
+    public LoginResponseDTO login(LoginRequestDTO dto) {
+
+        Authentication authentication =
+                authenticationManager.authenticate(
+                        new UsernamePasswordAuthenticationToken(
+                                dto.email(),
+                                dto.password()
+                        )
+                );
+
+        UserDetails userDetails =
+                (UserDetails) authentication.getPrincipal();
+
+        String accessToken = jwtService.generateToken(userDetails);
+
+        return new LoginResponseDTO(accessToken, "Bearer");
     }
 }
