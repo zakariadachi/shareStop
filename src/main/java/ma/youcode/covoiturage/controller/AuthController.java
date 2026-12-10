@@ -5,10 +5,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import ma.youcode.covoiturage.dto.ConducteurRegisterRequestDTO;
-import ma.youcode.covoiturage.dto.ConducteurResponseDTO;
-import ma.youcode.covoiturage.dto.PassagerRegisterRequestDTO;
-import ma.youcode.covoiturage.dto.PassagerResponseDTO;
+import ma.youcode.covoiturage.dto.*;
 import ma.youcode.covoiturage.service.AuthService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -35,5 +32,13 @@ public class AuthController {
     public PassagerResponseDTO registerPassager(
             @Valid @RequestBody PassagerRegisterRequestDTO dto) {
         return authService.registerPassager(dto);
+    }
+
+    @PostMapping("/login")
+    @Operation(summary = "Authentifier un utilisateur")
+    public LoginResponseDTO login(
+            @Valid @RequestBody LoginRequestDTO dto) {
+
+        return authService.login(dto);
     }
 }
