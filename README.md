@@ -1,112 +1,97 @@
 # Plateforme de Covoiturage Multi-Étapes
 
-Application backend développée avec **Java 17** et **Spring Boot 4**, permettant la gestion complète d'une plateforme de covoiturage multi-étapes sécurisée avec **Spring Security (HTTP Basic Authentication & BCrypt)**.
+Application backend développée avec **Java 17** et **Spring Boot 4**, sécurisée avec **Spring Security (JWT Access Token + Refresh Token avec rotation)**, contrôle d'accès par **rôles et ownership**, et observabilité centralisée avec **Elasticsearch, Logstash et Kibana**.
 
 ---
 
 ## 🚀 Technologies utilisées
 
 - **Langage & Framework** : Java 17, Spring Boot 4.1.2
-- **Sécurité** : Spring Security, HTTP Basic Authentication, `BCryptPasswordEncoder`
-- **Accès aux données** : Spring Data JPA, Hibernate ORM
-- **Base de données** : PostgreSQL (Production), H2 Database (Tests)
-- **Migrations SQL** : Liquibase (`001` à `007-create-utilisateur.yaml`)
-- **Mapping & Modèles** : MapStruct 1.6.3, Java Records, Lombok
-- **Validation** : Jakarta Bean Validation
+- **Sécurité** : Spring Security, JWT (`jjwt 0.12.6`), `BCryptPasswordEncoder`, Refresh Token SHA-256 avec rotation
+- **Accès aux données** : Spring Data JPA, Hibernate ORM, PostgreSQL (Prod), H2 (Tests)
+- **Migrations SQL** : Liquibase (`001` à `008-create-refresh-token.yaml`)
+- **Observabilité** : SLF4J + MDC + `logstash-logback-encoder` → Elasticsearch & Kibana
 - **Documentation API** : SpringDoc OpenAPI 3.1.1 (Swagger UI)
-- **Tests** : JUnit 5, Mockito, AssertJ, MockMvc, Postman
+- **Tests** : JUnit 5, Mockito, AssertJ, `@SpringBootTest` + `MockMvc`, Postman
 
 ---
 
-## 🔐 Authentification et Sécurité (Spring Security)
+## 🔐 Authentification JWT, Rôles et Ownership
 
-### Rôle des composants de sécurité
-- **`SecurityConfig`** : Définit le bean `SecurityFilterChain` en mode `STATELESS`, désactive CSRF (API REST sans session), active `httpBasic()`, déclare `BCryptPasswordEncoder` et `DaoAuthenticationProvider`.
-- **`CustomUserDetailsService`** : Implémente `UserDetailsService` et charge l'utilisateur depuis PostgreSQL via `UtilisateurRepository.findByEmail(email)` en mappant son rôle (`ROLE_CONDUCTEUR` / `ROLE_PASSAGER`).
-- **`Utilisateur` & `Role`** : Entité centrale portant `email` (unique), `password` (hashé BCrypt) et `role` (`CONDUCTEUR` ou `PASSAGER`), liée en `@OneToOne` à `Conducteur` ou `Passager`.
-- **`AuthController` & `AuthServiceImpl`** : Exposent l'inscription publique, valident les données, vérifient l'unicité de l'email (`409 Conflict`), hashent le mot de passe avec BCrypt et attribuent automatiquement le rôle côté backend.
+### Mécanisme JWT
+- API **stateless** (`SessionCreationPolicy.STATELESS`, CSRF désactivé).
+- **Access Token** (durée courte : `15 min`, header `Authorization: Bearer <token>`) contenant l'identité et le rôle (`ROLE_CONDUCTEUR` / `ROLE_PASSAGER`).
+- **Refresh Token** (durée longue : `7 jours`, stocké hashé en SHA-256 dans `refresh_tokens`) avec **rotation obligatoire** à chaque `/api/auth/refresh` et révocation via `/api/auth/logout`.
 
-### Routes publiques vs Routes protégées
+### Matrice des routes et rôles autorisés
 
-| Catégorie | Endpoints | Accès |
-|---|---|---|
-| **Authentification** | `POST /api/auth/register/conducteur`, `POST /api/auth/register/passager` | Public (`permitAll`) |
-| **Documentation** | `/swagger-ui/**`, `/swagger-ui.html`, `/v3/api-docs/**` | Public (`permitAll`) |
-| **Conducteurs** | `/api/conducteurs/**` | Authentifié (Basic Auth) |
-| **Passagers** | `/api/passagers/**` | Authentifié (Basic Auth) |
-| **Véhicules** | `/api/vehicules/**` | Authentifié (Basic Auth) |
-| **Trajets & Recherche** | `/api/trajets/**` | Authentifié (Basic Auth) |
-| **Réservations** | `/api/reservations/**` | Authentifié (Basic Auth) |
-
-> **Note :** Les anciens endpoints `POST /api/conducteurs` et `POST /api/passagers` ont été remplacés par `/api/auth/register/conducteur` et `/api/auth/register/passager`.
+| Endpoint | Méthode | Accès / Rôle | Ownership |
+|---|---|---|---|
+| `/api/auth/register/conducteur`, `/api/auth/register/passager` | `POST` | Public | - |
+| `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` | `POST` | Public | - |
+| `/swagger-ui/**`, `/v3/api-docs/**` | `GET` | Public | - |
+| `/api/conducteurs`, `/api/conducteurs/{id}`, `/api/conducteurs/recherche` | `GET` | `CONDUCTEUR`, `PASSAGER` | - |
+| `/api/conducteurs/{id}` | `PUT` | `CONDUCTEUR` | Son propre profil |
+| `/api/passagers`, `/api/passagers/{id}`, `/api/passagers/email/{email}` | `GET` | `CONDUCTEUR`, `PASSAGER` | - |
+| `/api/passagers/{id}` | `PUT` | `PASSAGER` | Son propre profil |
+| `/api/vehicules/**` | `POST`, `GET`, `PUT`, `DELETE` | `CONDUCTEUR` | Ses propres véhicules |
+| `/api/trajets`, `/api/trajets/{id}/terminer`, `/api/trajets/{id}/annuler` | `POST` | `CONDUCTEUR` | Ses propres trajets |
+| `/api/trajets/{id}`, `/api/trajets/recherche` | `GET` | `CONDUCTEUR`, `PASSAGER` | - |
+| `/api/reservations`, `/api/reservations/{id}/annuler/{passagerId}`, `/api/reservations/passager/{passagerId}` | `POST`, `GET` | `PASSAGER` | Ses propres réservations |
+| `/api/reservations/conducteur/{conducteurId}` | `GET` | `CONDUCTEUR` | Ses propres trajets |
+| `/api/reservations/{id}` | `GET` | `CONDUCTEUR`, `PASSAGER` | Passager de la réservation ou conducteur du trajet |
 
 ---
 
 ## 📚 Documentation détaillée
 
-- [Dossier théorique complet Spring Security](docs/DOSSIER_SPRING_SECURITY.md)
-- [Flux complet Basic Auth & Diagramme de classes UML](docs/FLUX_BASIC_AUTH.md)
-- **Swagger UI** (une fois démarré) : [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
+- [Flux JWT, structure, différence Basic Auth vs JWT & UML](docs/FLUX_JWT.md)
+- [Observabilité Elasticsearch & Kibana](docs/OBSERVABILITE_ELK.md)
+- [Dossier théorique Spring Security](docs/DOSSIER_SPRING_SECURITY.md)
+- **Swagger UI** : [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
 
 ---
 
-## 🛠️ Installation et Démarrage
+## 🛠️ Démarrage (Docker Compose + Application)
 
 ```bash
+docker compose up -d
 ./mvnw clean spring-boot:run
 ```
 
-L'application démarre sur `http://localhost:8080`.
+- API : `http://localhost:8080`
+- Elasticsearch : `http://localhost:9200`
+- Kibana : `http://localhost:5601`
 
 ---
 
-## 🧪 Tests avec cURL, Maven et Postman
+## 🧪 Tests
 
 ### 1. Exemples cURL
-
-**Inscription d'un conducteur (Public - 201 Created) :**
 ```bash
-curl -X POST http://localhost:8080/api/auth/register/conducteur \
+# Login
+curl -X POST http://localhost:8080/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{
-    "nom": "Alami",
-    "prenom": "Hamid",
-    "email": "hamid@test.ma",
-    "password": "Password123!",
-    "telephone": "0612345678",
-    "numeroPermis": "PERM-1001"
-  }'
-```
+  -d '{"email":"hamid@test.ma","password":"Password123!"}'
 
-**Inscription d'un passager (Public - 201 Created) :**
-```bash
-curl -X POST http://localhost:8080/api/auth/register/passager \
+# Accès endpoint protégé avec Access Token
+curl -i -H "Authorization: Bearer <ACCESS_TOKEN>" http://localhost:8080/api/conducteurs
+
+# Refresh Token (avec rotation)
+curl -X POST http://localhost:8080/api/auth/refresh \
   -H "Content-Type: application/json" \
-  -d '{
-    "nom": "Bennani",
-    "prenom": "Salma",
-    "email": "salma@test.ma",
-    "password": "Password123!",
-    "telephone": "0698765432"
-  }'
+  -d '{"refreshToken":"<REFRESH_TOKEN>"}'
+
+# Logout (révocation)
+curl -X POST http://localhost:8080/api/auth/logout \
+  -H "Content-Type: application/json" \
+  -d '{"refreshToken":"<REFRESH_TOKEN>"}'
 ```
 
-**Appel d'un endpoint protégé sans authentification (401 Unauthorized) :**
-```bash
-curl -i http://localhost:8080/api/conducteurs
-```
-
-**Appel d'un endpoint protégé avec Basic Auth valide (200 OK) :**
-```bash
-curl -i -u hamid@test.ma:Password123! http://localhost:8080/api/conducteurs
-```
-
-### 2. Tests automatisés Maven (JUnit 5, Mockito, MockMvc)
+### 2. Tests automatisés Maven
 ```bash
 ./mvnw clean test
 ```
 
-### 3. Tests Postman
-- **Collection Sécurité & Basic Auth (Scénarios 1 à 8)** : `Covoiturage_Security_BasicAuth.postman_collection.json`
-- **Environnement local** : `Covoiturage_API_Local.postman_environment.json`
-- **Collection métier complète** : `Covoiturage_API_Complete_Tests.postman_collection.json` (voir [README_POSTMAN.md](README_POSTMAN.md))
+### 3. Collection Postman
+Importer [Covoiturage_JWT_Security.postman_collection.json](Covoiturage_JWT_Security.postman_collection.json) et [Covoiturage_API_Local.postman_environment.json](Covoiturage_API_Local.postman_environment.json).

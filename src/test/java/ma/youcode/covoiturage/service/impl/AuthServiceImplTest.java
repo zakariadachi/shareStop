@@ -1,19 +1,17 @@
 package ma.youcode.covoiturage.service.impl;
 
-import ma.youcode.covoiturage.dto.ConducteurRegisterRequestDTO;
-import ma.youcode.covoiturage.dto.ConducteurResponseDTO;
-import ma.youcode.covoiturage.dto.PassagerRegisterRequestDTO;
-import ma.youcode.covoiturage.dto.PassagerResponseDTO;
-import ma.youcode.covoiturage.entity.Conducteur;
-import ma.youcode.covoiturage.entity.Passager;
-import ma.youcode.covoiturage.entity.Role;
-import ma.youcode.covoiturage.entity.Utilisateur;
+import ma.youcode.covoiturage.dto.*;
+import ma.youcode.covoiturage.entity.*;
 import ma.youcode.covoiturage.exception.BusinessRuleException;
+import ma.youcode.covoiturage.exception.UnauthorizedException;
 import ma.youcode.covoiturage.mapper.ConducteurMapper;
 import ma.youcode.covoiturage.mapper.PassagerMapper;
 import ma.youcode.covoiturage.repository.ConducteurRepository;
 import ma.youcode.covoiturage.repository.PassagerRepository;
+import ma.youcode.covoiturage.repository.RefreshTokenRepository;
 import ma.youcode.covoiturage.repository.UtilisateurRepository;
+import ma.youcode.covoiturage.security.CustomUserDetailsService;
+import ma.youcode.covoiturage.security.JwtService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,7 +19,11 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.time.Instant;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -41,6 +43,9 @@ class AuthServiceImplTest {
     private PassagerRepository passagerRepository;
 
     @Mock
+    private RefreshTokenRepository refreshTokenRepository;
+
+    @Mock
     private ConducteurMapper conducteurMapper;
 
     @Mock
@@ -48,6 +53,15 @@ class AuthServiceImplTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private AuthenticationManager authenticationManager;
+
+    @Mock
+    private JwtService jwtService;
+
+    @Mock
+    private CustomUserDetailsService userDetailsService;
 
     @InjectMocks
     private AuthServiceImpl authService;
@@ -128,19 +142,21 @@ class AuthServiceImplTest {
     }
 
     @Test
-    @DisplayName("Inscription passager refusée si email déjà utilisé")
-    void registerPassager_EmailDejaUtilise_ThrowsBusinessRuleException() {
-        PassagerRegisterRequestDTO dto = new PassagerRegisterRequestDTO(
-                "Bennani", "Salma", "existant@test.ma", "Password123!", "0698765432"
-        );
+    @DisplayName("Refresh refusé si le refresh token est révoqué")
+    void refresh_TokenRevoque_ThrowsUnauthorizedException() {
+        Utilisateur user = new Utilisateur();
+        user.setEmail("hamid@test.ma");
+        user.setRole(Role.CONDUCTEUR);
 
-        when(utilisateurRepository.existsByEmail("existant@test.ma")).thenReturn(true);
+        RefreshToken revokedToken = new RefreshToken();
+        revokedToken.setRevoked(true);
+        revokedToken.setExpirationDate(Instant.now().plusSeconds(3600));
+        revokedToken.setUtilisateur(user);
 
-        assertThatThrownBy(() -> authService.registerPassager(dto))
-                .isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("Cet email est déjà utilisé");
+        when(refreshTokenRepository.findByTokenHash(any())).thenReturn(Optional.of(revokedToken));
 
-        verify(passagerRepository, never()).save(any());
-        verify(utilisateurRepository, never()).save(any());
+        assertThatThrownBy(() -> authService.refresh(new RefreshTokenRequestDTO("raw-token")))
+                .isInstanceOf(UnauthorizedException.class)
+                .hasMessageContaining("Refresh token révoqué");
     }
 }

@@ -1,9 +1,13 @@
-
 package ma.youcode.covoiturage.security;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -15,8 +19,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import java.io.IOException;
+import java.time.Instant;
+
 @Configuration(proxyBeanMethods = false)
 @RequiredArgsConstructor
+@Slf4j
 public class SecurityConfig {
 
     private final CustomUserDetailsService customUserDetailsService;
@@ -27,23 +35,15 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             AuthenticationProvider authenticationProvider) throws Exception {
-
         http
                 .csrf(csrf -> csrf.disable())
-
                 .httpBasic(basic -> basic.disable())
-
                 .formLogin(form -> form.disable())
-
                 .sessionManagement(session -> session
-                        .sessionCreationPolicy(
-                                SessionCreationPolicy.STATELESS
-                        ))
-
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(exception -> exception
-                .authenticationEntryPoint(securityErrorHandler)
-                .accessDeniedHandler(securityErrorHandler)
-        )
+                        .authenticationEntryPoint(securityErrorHandler)
+                        .accessDeniedHandler(securityErrorHandler))
 
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
@@ -52,17 +52,56 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**"
                         ).permitAll()
+
+                        // Véhicules : CONDUCTEUR uniquement
+                        .requestMatchers("/api/vehicules/**").hasRole("CONDUCTEUR")
+
+                        // Trajets : CONDUCTEUR pour publier/terminer/annuler, CONDUCTEUR ou PASSAGER pour consulter/rechercher
+                        .requestMatchers(HttpMethod.POST, "/api/trajets").hasRole("CONDUCTEUR")
+                        .requestMatchers(HttpMethod.POST, "/api/trajets/*/terminer").hasRole("CONDUCTEUR")
+                        .requestMatchers(HttpMethod.POST, "/api/trajets/*/annuler").hasRole("CONDUCTEUR")
+                        .requestMatchers(HttpMethod.GET, "/api/trajets/**").hasAnyRole("CONDUCTEUR", "PASSAGER")
+
+                        // Réservations : PASSAGER pour réserver/annuler/ses réservations, CONDUCTEUR pour réservations de ses trajets
+                        .requestMatchers(HttpMethod.POST, "/api/reservations").hasRole("PASSAGER")
+                        .requestMatchers(HttpMethod.POST, "/api/reservations/*/annuler/*").hasRole("PASSAGER")
+                        .requestMatchers(HttpMethod.GET, "/api/reservations/passager/*").hasRole("PASSAGER")
+                        .requestMatchers(HttpMethod.GET, "/api/reservations/conducteur/*").hasRole("CONDUCTEUR")
+                        .requestMatchers(HttpMethod.GET, "/api/reservations/*").hasAnyRole("CONDUCTEUR", "PASSAGER")
+
+                        // Profils : modification réservée au rôle correspondant, lecture pour les utilisateurs authentifiés
+                        .requestMatchers(HttpMethod.PUT, "/api/conducteurs/*").hasRole("CONDUCTEUR")
+                        .requestMatchers(HttpMethod.PUT, "/api/passagers/*").hasRole("PASSAGER")
+                        .requestMatchers(HttpMethod.GET, "/api/conducteurs/**").hasAnyRole("CONDUCTEUR", "PASSAGER")
+                        .requestMatchers(HttpMethod.GET, "/api/passagers/**").hasAnyRole("CONDUCTEUR", "PASSAGER")
+
                         .anyRequest().authenticated()
                 )
-
                 .authenticationProvider(authenticationProvider)
-
-                .addFilterBefore(
-                        jwtAuthenticationFilter,
-                        UsernamePasswordAuthenticationFilter.class
-                );
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    private void writeErrorJson(
+            HttpServletResponse response,
+            HttpServletRequest request,
+            int code,
+            String type,
+            String message
+    ) throws IOException {
+        response.setStatus(code);
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
+        String json = String.format(
+                "{\"timestamp\":\"%s\",\"code\":%d,\"type\":\"%s\",\"message\":\"%s\",\"path\":\"%s\"}",
+                Instant.now().toString(),
+                code,
+                type,
+                message.replace("\"", "\\\""),
+                request.getRequestURI()
+        );
+        response.getWriter().write(json);
     }
 
     @Bean
@@ -72,22 +111,13 @@ public class SecurityConfig {
 
     @Bean
     public AuthenticationProvider authenticationProvider(PasswordEncoder passwordEncoder) {
-
-        DaoAuthenticationProvider provider =
-                new DaoAuthenticationProvider(
-                        customUserDetailsService
-                );
-
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(customUserDetailsService);
         provider.setPasswordEncoder(passwordEncoder);
-
         return provider;
     }
 
     @Bean
-    public AuthenticationManager authenticationManager(
-            AuthenticationConfiguration configuration
-    ) throws Exception {
-
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
         return configuration.getAuthenticationManager();
     }
 }
