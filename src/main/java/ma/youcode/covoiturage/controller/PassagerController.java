@@ -12,7 +12,6 @@ import ma.youcode.covoiturage.dto.PassagerRequestDTO;
 import ma.youcode.covoiturage.dto.PassagerResponseDTO;
 import ma.youcode.covoiturage.exception.ErrorResponse;
 import ma.youcode.covoiturage.service.PassagerService;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -72,6 +71,8 @@ public class PassagerController {
             @ApiResponse(responseCode = "404", description = "Passager non trouvé",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "409", description = "Conflit — email déjà utilisé par un autre passager",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Accès interdit — impossible de modifier le profil d'un autre passager",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PutMapping("/{id}")

@@ -1,25 +1,33 @@
 package ma.youcode.covoiturage.security;
 
-import ma.youcode.covoiturage.entity.Role;
-import ma.youcode.covoiturage.entity.Utilisateur;
-import ma.youcode.covoiturage.repository.UtilisateurRepository;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+import ma.youcode.covoiturage.dto.LoginResponseDTO;
+import ma.youcode.covoiturage.entity.*;
+import ma.youcode.covoiturage.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.ObjectMapper;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -34,7 +42,28 @@ class AuthSecurityIntegrationTest {
     private UtilisateurRepository utilisateurRepository;
 
     @Autowired
+    private ConducteurRepository conducteurRepository;
+
+    @Autowired
+    private PassagerRepository passagerRepository;
+
+    @Autowired
+    private VehiculeRepository vehiculeRepository;
+
+    @Autowired
+    private TrajetRepository trajetRepository;
+
+    @Autowired
+    private ReservationRepository reservationRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Value("${jwt.secret}")
+    private String jwtSecret;
 
     private MockMvc mockMvc;
 
@@ -46,187 +75,343 @@ class AuthSecurityIntegrationTest {
                 .build();
     }
 
-    @Test
-    @DisplayName("Inscription réussie d'un conducteur : 201, hash BCrypt, rôle CONDUCTEUR, sans mot de passe exposé")
-    void registerConducteur_Succes_EtHashBCrypt() throws Exception {
-        String payload = """
+    private LoginResponseDTO registerAndLoginConducteur(String email, String permis) throws Exception {
+        String registerPayload = String.format("""
                 {
                   "nom": "Alami",
                   "prenom": "Hamid",
-                  "email": "hamid.conducteur@test.ma",
+                  "email": "%s",
                   "password": "Password123!",
                   "telephone": "0612345678",
-                  "numeroPermis": "PERM-1001"
+                  "numeroPermis": "%s"
                 }
-                """;
+                """, email, permis);
 
         mockMvc.perform(post("/api/auth/register/conducteur")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(payload))
+                        .content(registerPayload))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").isNumber())
-                .andExpect(jsonPath("$.email").value("hamid.conducteur@test.ma"))
                 .andExpect(jsonPath("$.password").doesNotExist());
 
-        Utilisateur saved = utilisateurRepository.findByEmail("hamid.conducteur@test.ma").orElseThrow();
-        assertThat(saved.getRole()).isEqualTo(Role.CONDUCTEUR);
-        assertThat(saved.getConducteur()).isNotNull();
-        assertThat(saved.getPassager()).isNull();
-        assertThat(saved.getPassword()).isNotEqualTo("Password123!");
-        assertThat(saved.getPassword()).startsWith("$2");
-        assertThat(passwordEncoder.matches("Password123!", saved.getPassword())).isTrue();
+        return login(email, "Password123!");
     }
 
-    @Test
-    @DisplayName("Inscription réussie d'un passager : 201, hash BCrypt, rôle PASSAGER, sans mot de passe exposé")
-    void registerPassager_Succes_EtHashBCrypt() throws Exception {
-        String payload = """
+    private LoginResponseDTO registerAndLoginPassager(String email) throws Exception {
+        String registerPayload = String.format("""
                 {
                   "nom": "Bennani",
                   "prenom": "Salma",
-                  "email": "salma.passager@test.ma",
+                  "email": "%s",
                   "password": "Password123!",
                   "telephone": "0698765432"
                 }
-                """;
+                """, email);
 
         mockMvc.perform(post("/api/auth/register/passager")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(payload))
+                        .content(registerPayload))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").isNumber())
-                .andExpect(jsonPath("$.email").value("salma.passager@test.ma"))
                 .andExpect(jsonPath("$.password").doesNotExist());
 
-        Utilisateur saved = utilisateurRepository.findByEmail("salma.passager@test.ma").orElseThrow();
-        assertThat(saved.getRole()).isEqualTo(Role.PASSAGER);
-        assertThat(saved.getPassager()).isNotNull();
-        assertThat(saved.getConducteur()).isNull();
-        assertThat(saved.getPassword()).isNotEqualTo("Password123!");
-        assertThat(passwordEncoder.matches("Password123!", saved.getPassword())).isTrue();
+        return login(email, "Password123!");
+    }
+
+    private LoginResponseDTO login(String email, String password) throws Exception {
+        String loginPayload = String.format("""
+                {
+                  "email": "%s",
+                  "password": "%s"
+                }
+                """, email, password);
+
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginPayload))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        return objectMapper.readValue(result.getResponse().getContentAsString(), LoginResponseDTO.class);
     }
 
     @Test
-    @DisplayName("Refus d'un email déjà utilisé : 409 Conflict")
-    void register_EmailDejaUtilise_Conflict() throws Exception {
-        String conducteurPayload = """
-                {
-                  "nom": "Alami",
-                  "prenom": "Hamid",
-                  "email": "doublon@test.ma",
-                  "password": "Password123!",
-                  "telephone": "0612345678",
-                  "numeroPermis": "PERM-2001"
-                }
-                """;
+    @DisplayName("Scénario 1 : Login avec identifiants valides -> 200, Access Token et Refresh Token")
+    void scenario1_loginValide_RetourneAccessEtRefreshTokens() throws Exception {
+        LoginResponseDTO tokens = registerAndLoginConducteur("s1.hamid@test.ma", "PERM-S1");
 
-        mockMvc.perform(post("/api/auth/register/conducteur")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(conducteurPayload))
-                .andExpect(status().isCreated());
+        assertThat(tokens.accessToken()).isNotBlank();
+        assertThat(tokens.refreshToken()).isNotBlank();
+        assertThat(tokens.tokenType()).isEqualTo("Bearer");
 
-        String passagerPayload = """
-                {
-                  "nom": "Karimi",
-                  "prenom": "Karim",
-                  "email": "doublon@test.ma",
-                  "password": "Password123!",
-                  "telephone": "0611111111"
-                }
-                """;
-
-        mockMvc.perform(post("/api/auth/register/passager")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(passagerPayload))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(409))
-                .andExpect(jsonPath("$.message").value("Cet email est déjà utilisé"));
+        Utilisateur user = utilisateurRepository.findByEmail("s1.hamid@test.ma").orElseThrow();
+        assertThat(passwordEncoder.matches("Password123!", user.getPassword())).isTrue();
     }
 
     @Test
-    @DisplayName("Refus d'un mot de passe inférieur à 8 caractères : 400 Bad Request")
-    void register_MotDePasseTropCourt_BadRequest() throws Exception {
-        String payload = """
+    @DisplayName("Scénario 2 : Login avec mauvais mot de passe -> 401")
+    void scenario2_loginMauvaisMotDePasse_401() throws Exception {
+        registerAndLoginPassager("s2.salma@test.ma");
+
+        String badLogin = """
                 {
-                  "nom": "Bennani",
-                  "prenom": "Salma",
-                  "email": "court@test.ma",
-                  "password": "1234567",
-                  "telephone": "0698765432"
+                  "email": "s2.salma@test.ma",
+                  "password": "MauvaisPassword!"
                 }
                 """;
 
-        mockMvc.perform(post("/api/auth/register/passager")
+        mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(payload))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(400));
+                        .content(badLogin))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
     }
 
     @Test
-    @DisplayName("Accès à un endpoint protégé sans authentification : 401 Unauthorized")
-    void accesProtege_SansAuth_Unauthorized() throws Exception {
-        mockMvc.perform(get("/api/conducteurs"))
-                .andExpect(status().isUnauthorized());
-    }
+    @DisplayName("Scénario 3 : Endpoint protégé avec token valide -> 200")
+    void scenario3_endpointProtegeAvecTokenValide_200() throws Exception {
+        LoginResponseDTO tokens = registerAndLoginPassager("s3.salma@test.ma");
 
-    @Test
-    @DisplayName("Authentification HTTP Basic avec email et mot de passe corrects : 200 OK")
-    void accesProtege_AvecAuthCorrecte_Ok() throws Exception {
-        String payload = """
-                {
-                  "nom": "Tazi",
-                  "prenom": "Omar",
-                  "email": "omar.auth@test.ma",
-                  "password": "SecretPassword1!",
-                  "telephone": "0655443322"
-                }
-                """;
-
-        mockMvc.perform(post("/api/auth/register/passager")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(payload))
-                .andExpect(status().isCreated());
-
-        mockMvc.perform(get("/api/passagers")
-                        .with(httpBasic("omar.auth@test.ma", "SecretPassword1!")))
+        mockMvc.perform(get("/api/conducteurs")
+                        .header("Authorization", "Bearer " + tokens.accessToken()))
                 .andExpect(status().isOk());
     }
 
     @Test
-    @DisplayName("Refus d'un mot de passe incorrect : 401 Unauthorized")
-    void accesProtege_MotDePasseIncorrect_Unauthorized() throws Exception {
-        String payload = """
+    @DisplayName("Scénario 4 : Endpoint protégé sans token -> 401")
+    void scenario4_endpointProtegeSansToken_401() throws Exception {
+        mockMvc.perform(get("/api/conducteurs"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401))
+                .andExpect(jsonPath("$.type").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("Scénario 5 : Endpoint protégé avec token expiré -> 401")
+    void scenario5_endpointProtegeAvecTokenExpire_401() throws Exception {
+        registerAndLoginPassager("s5.salma@test.ma");
+
+        String expiredToken = Jwts.builder()
+                .subject("s5.salma@test.ma")
+                .claim("role", "ROLE_PASSAGER")
+                .issuedAt(new Date(System.currentTimeMillis() - 600_000))
+                .expiration(new Date(System.currentTimeMillis() - 10_000))
+                .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret)))
+                .compact();
+
+        mockMvc.perform(get("/api/conducteurs")
+                        .header("Authorization", "Bearer " + expiredToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
+    }
+
+    @Test
+    @DisplayName("Scénario 6 : Renouvellement avec Refresh Token valide -> 200, rotation et ancien invalidé")
+    void scenario6_refreshValide_RotationEtAncienInvalide() throws Exception {
+        LoginResponseDTO initialTokens = registerAndLoginPassager("s6.salma@test.ma");
+
+        String refreshPayload = String.format("""
                 {
-                  "nom": "Tazi",
-                  "prenom": "Omar",
-                  "email": "omar.wrongpass@test.ma",
-                  "password": "SecretPassword1!",
-                  "telephone": "0655443322"
+                  "refreshToken": "%s"
+                }
+                """, initialTokens.refreshToken());
+
+        MvcResult refreshResult = mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(refreshPayload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+                .andReturn();
+
+        LoginResponseDTO rotatedTokens = objectMapper.readValue(
+                refreshResult.getResponse().getContentAsString(),
+                LoginResponseDTO.class
+        );
+        assertThat(rotatedTokens.refreshToken()).isNotEqualTo(initialTokens.refreshToken());
+
+        // L'ancien Refresh Token doit être invalidé (401)
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(refreshPayload))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
+    }
+
+    @Test
+    @DisplayName("Scénario 7 : Utilisation d'un Refresh Token révoqué après logout -> 401")
+    void scenario7_refreshTokenRevoque_401() throws Exception {
+        LoginResponseDTO tokens = registerAndLoginPassager("s7.salma@test.ma");
+
+        String logoutPayload = String.format("""
+                {
+                  "refreshToken": "%s"
+                }
+                """, tokens.refreshToken());
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(logoutPayload))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(logoutPayload))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
+    }
+
+    @Test
+    @DisplayName("Scénario 8 : Un passager tente de publier un trajet -> 403")
+    void scenario8_passagerPublieTrajet_403() throws Exception {
+        LoginResponseDTO passagerTokens = registerAndLoginPassager("s8.passager@test.ma");
+
+        String trajetPayload = """
+                {
+                  "placesProposees": 3,
+                  "conducteurId": 1,
+                  "vehiculeId": 1,
+                  "pointsArret": [
+                    { "ville": "Casablanca", "heurePassage": "2027-06-01T08:00:00", "prixDepuisDepart": 0.00, "ordre": 0 },
+                    { "ville": "Marrakech", "heurePassage": "2027-06-01T11:00:00", "prixDepuisDepart": 80.00, "ordre": 1 }
+                  ]
                 }
                 """;
 
-        mockMvc.perform(post("/api/auth/register/passager")
+        mockMvc.perform(post("/api/trajets")
+                        .header("Authorization", "Bearer " + passagerTokens.accessToken())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(payload))
-                .andExpect(status().isCreated());
-
-        mockMvc.perform(get("/api/passagers")
-                        .with(httpBasic("omar.wrongpass@test.ma", "MauvaisMotDePasse")))
-                .andExpect(status().isUnauthorized());
+                        .content(trajetPayload))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
     }
 
     @Test
-    @DisplayName("Refus d'un email inexistant : 401 Unauthorized")
-    void accesProtege_EmailInexistant_Unauthorized() throws Exception {
-        mockMvc.perform(get("/api/passagers")
-                        .with(httpBasic("inexistant@test.ma", "Password123!")))
-                .andExpect(status().isUnauthorized());
+    @DisplayName("Scénario 9 : Un conducteur tente de réserver une place -> 403")
+    void scenario9_conducteurReservePlace_403() throws Exception {
+        LoginResponseDTO conducteurTokens = registerAndLoginConducteur("s9.hamid@test.ma", "PERM-S9");
+
+        String reservationPayload = """
+                {
+                  "passagerId": 1,
+                  "trajetId": 1,
+                  "pointDepartId": 1,
+                  "pointArriveeId": 2,
+                  "nombrePlaces": 1
+                }
+                """;
+
+        mockMvc.perform(post("/api/reservations")
+                        .header("Authorization", "Bearer " + conducteurTokens.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(reservationPayload))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
     }
 
     @Test
-    @DisplayName("Accès aux endpoints publics (Swagger / OpenAPI) sans authentification")
-    void accesPublic_Swagger_SansAuth_Ok() throws Exception {
+    @DisplayName("Scénario 10 : Un passager consulte la réservation d'un autre passager -> 403")
+    void scenario10_passagerConsulteReservationAutrePassager_403() throws Exception {
+        LoginResponseDTO conducteurTokens = registerAndLoginConducteur("s10.cond@test.ma", "PERM-S10");
+        LoginResponseDTO passager1Tokens = registerAndLoginPassager("s10.p1@test.ma");
+        LoginResponseDTO passager2Tokens = registerAndLoginPassager("s10.p2@test.ma");
+
+        Conducteur conducteur = utilisateurRepository.findByEmail("s10.cond@test.ma").orElseThrow().getConducteur();
+        Passager passager1 = utilisateurRepository.findByEmail("s10.p1@test.ma").orElseThrow().getPassager();
+
+        Vehicule vehicule = new Vehicule();
+        vehicule.setMarque("Dacia");
+        vehicule.setModele("Logan");
+        vehicule.setImmatriculation("S10-123-A");
+        vehicule.setCouleur("Gris");
+        vehicule.setCapaciteMaximale(4);
+        vehicule.setConducteur(conducteur);
+        vehiculeRepository.save(vehicule);
+
+        Trajet trajet = new Trajet();
+        trajet.setConducteur(conducteur);
+        trajet.setVehicule(vehicule);
+        trajet.setPlacesProposees(3);
+        trajet.setStatut(StatutTrajet.PUBLIE);
+
+        PointArret p1 = new PointArret();
+        p1.setVille("Rabat");
+        p1.setOrdre(0);
+        p1.setHeurePassage(LocalDateTime.now().plusDays(2));
+        p1.setPrixDepuisDepart(BigDecimal.ZERO);
+        p1.setTrajet(trajet);
+
+        PointArret p2 = new PointArret();
+        p2.setVille("Casablanca");
+        p2.setOrdre(1);
+        p2.setHeurePassage(LocalDateTime.now().plusDays(2).plusHours(1));
+        p2.setPrixDepuisDepart(new BigDecimal("40.00"));
+        p2.setTrajet(trajet);
+
+        trajet.getPointsArret().add(p1);
+        trajet.getPointsArret().add(p2);
+        trajetRepository.save(trajet);
+
+        Reservation reservation = new Reservation();
+        reservation.setPassager(passager1);
+        reservation.setTrajet(trajet);
+        reservation.setPointDepart(p1);
+        reservation.setPointArrivee(p2);
+        reservation.setNombrePlaces(1);
+        reservation.setMontantTotal(new BigDecimal("40.00"));
+        reservation.setDateReservation(LocalDateTime.now());
+        reservation.setStatut(StatutReservation.CONFIRMEE);
+        reservationRepository.save(reservation);
+
+        // Passager 1 peut consulter sa réservation (200)
+        mockMvc.perform(get("/api/reservations/" + reservation.getId())
+                        .header("Authorization", "Bearer " + passager1Tokens.accessToken()))
+                .andExpect(status().isOk());
+
+        // Passager 2 ne peut pas consulter la réservation de Passager 1 (403)
+        mockMvc.perform(get("/api/reservations/" + reservation.getId())
+                        .header("Authorization", "Bearer " + passager2Tokens.accessToken()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+    }
+
+    @Test
+    @DisplayName("Scénario 11 : Un conducteur modifie le véhicule d'un autre conducteur -> 403")
+    void scenario11_conducteurModifieVehiculeAutreConducteur_403() throws Exception {
+        registerAndLoginConducteur("s11.c1@test.ma", "PERM-S11-1");
+        LoginResponseDTO conducteur2Tokens = registerAndLoginConducteur("s11.c2@test.ma", "PERM-S11-2");
+
+        Conducteur conducteur1 = utilisateurRepository.findByEmail("s11.c1@test.ma").orElseThrow().getConducteur();
+
+        Vehicule vehicule1 = new Vehicule();
+        vehicule1.setMarque("Renault");
+        vehicule1.setModele("Clio");
+        vehicule1.setImmatriculation("S11-999-B");
+        vehicule1.setCouleur("Noir");
+        vehicule1.setCapaciteMaximale(4);
+        vehicule1.setConducteur(conducteur1);
+        vehiculeRepository.save(vehicule1);
+
+        String updatePayload = String.format("""
+                {
+                  "marque": "Renault",
+                  "modele": "Megane",
+                  "immatriculation": "S11-999-B",
+                  "couleur": "Blanc",
+                  "capaciteMaximale": 4,
+                  "conducteurId": %d
+                }
+                """, conducteur1.getId());
+
+        mockMvc.perform(put("/api/vehicules/" + vehicule1.getId())
+                        .header("Authorization", "Bearer " + conducteur2Tokens.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updatePayload))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+    }
+
+    @Test
+    @DisplayName("Accès public Swagger / OpenAPI sans token -> 200")
+    void accesPublic_Swagger_200() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk());
     }

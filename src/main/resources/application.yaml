@@ -21,5 +21,6 @@ spring:
     change-log: classpath:/db/changelog/db.changelog-master.yaml
 
 jwt:
-  secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+  secret: ${JWT_SECRET:Y292b2l0dXJhZ2Utc2VjcmV0LWtleS1mb3Itand0LWF1dGhlbnRpY2F0aW9uLTI1Ni1iaXRz}
   expiration: 900000
+  refresh-expiration: 604800000

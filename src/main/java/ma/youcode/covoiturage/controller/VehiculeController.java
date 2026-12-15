@@ -37,6 +37,8 @@ public class VehiculeController {
             @ApiResponse(responseCode = "404", description = "Conducteur introuvable",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "409", description = "Conflit — immatriculation déjà existante",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Accès interdit — impossible de créer un véhicule pour un autre conducteur",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PostMapping
@@ -81,6 +83,8 @@ public class VehiculeController {
             @ApiResponse(responseCode = "404", description = "Véhicule ou conducteur introuvable",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "409", description = "Conflit d'intégrité",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Accès interdit — impossible de modifier le véhicule d'un autre conducteur ou de changer son propriétaire",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PutMapping("/{id}")
@@ -98,6 +102,8 @@ public class VehiculeController {
             @ApiResponse(responseCode = "404", description = "Véhicule introuvable",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "409", description = "Règle métier enfreinte — impossible de supprimer un véhicule associé à un ou plusieurs trajets",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Accès interdit — impossible de supprimer le véhicule d'un autre conducteur",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @DeleteMapping("/{id}")
