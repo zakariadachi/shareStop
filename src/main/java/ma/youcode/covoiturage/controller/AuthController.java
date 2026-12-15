@@ -1,4 +1,3 @@
-
 package ma.youcode.covoiturage.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
-@Tag(name = "Authentification", description = "Inscription des utilisateurs")
+@Tag(name = "Authentification", description = "Inscription, connexion, renouvellement et déconnexion JWT")
 public class AuthController {
 
     private final AuthService authService;
@@ -35,10 +34,24 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    @Operation(summary = "Authentifier un utilisateur")
+    @Operation(summary = "Authentifier un utilisateur et obtenir Access Token + Refresh Token")
     public LoginResponseDTO login(
             @Valid @RequestBody LoginRequestDTO dto) {
-
         return authService.login(dto);
+    }
+
+    @PostMapping("/refresh")
+    @Operation(summary = "Renouveler l'Access Token avec rotation du Refresh Token")
+    public LoginResponseDTO refresh(
+            @Valid @RequestBody RefreshTokenRequestDTO dto) {
+        return authService.refresh(dto);
+    }
+
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Déconnecter l'utilisateur et révoquer son Refresh Token")
+    public void logout(
+            @Valid @RequestBody RefreshTokenRequestDTO dto) {
+        authService.logout(dto);
     }
 }

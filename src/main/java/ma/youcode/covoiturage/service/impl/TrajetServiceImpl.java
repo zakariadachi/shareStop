@@ -13,7 +13,9 @@ import ma.youcode.covoiturage.repository.ConducteurRepository;
 import ma.youcode.covoiturage.repository.ReservationRepository;
 import ma.youcode.covoiturage.repository.TrajetRepository;
 import ma.youcode.covoiturage.repository.VehiculeRepository;
+import ma.youcode.covoiturage.security.SecurityUtils;
 import ma.youcode.covoiturage.service.TrajetService;
+import org.slf4j.MDC;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -56,6 +58,13 @@ public class TrajetServiceImpl implements TrajetService {
         log.info("Publication d'un nouveau trajet par le conducteur ID {}", dto.conducteurId());
         Conducteur conducteur = conducteurRepository.findById(dto.conducteurId())
                 .orElseThrow(() -> new ResourceNotFoundException("Conducteur introuvable"));
+
+        SecurityUtils.getCurrentUserEmail().ifPresent(email -> {
+            if (conducteur.getUtilisateur() == null || !email.equals(conducteur.getUtilisateur().getEmail())) {
+                log.warn("Publication refusée : {} tente de publier au nom du conducteur ID {}", email, dto.conducteurId());
+                throw new ForbiddenException("Vous ne pouvez publier un trajet que pour votre propre profil");
+            }
+        });
 
         Vehicule vehicule = vehiculeRepository.findById(dto.vehiculeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicule introuvable"));
@@ -133,6 +142,8 @@ public class TrajetServiceImpl implements TrajetService {
         }
 
         Trajet trajetEnregistre = trajetRepository.save(trajet);
+        MDC.put("businessId", "trajet-" + trajetEnregistre.getId());
+        log.info("Trajet ID {} publié avec succès", trajetEnregistre.getId());
 
         Long placesRestantes = trajetEnregistre.getPlacesProposees() != null
                 ? Long.valueOf(trajetEnregistre.getPlacesProposees())
@@ -157,6 +168,15 @@ public class TrajetServiceImpl implements TrajetService {
         Trajet trajet = trajetRepository.findById(trajetId)
                 .orElseThrow(()-> new ResourceNotFoundException("Trajet introuvable"));
 
+        MDC.put("businessId", "trajet-" + trajetId);
+
+        SecurityUtils.getCurrentUserEmail().ifPresent(email -> {
+            if (trajet.getConducteur().getUtilisateur() == null
+                    || !email.equals(trajet.getConducteur().getUtilisateur().getEmail())) {
+                throw new ForbiddenException("vous n'etes pas proprietaire de ce trajet");
+            }
+        });
+
         if(!trajet.getConducteur().getId().equals(conducteurId)){
             throw new ForbiddenException("vous n'etes pas proprietaire de ce trajet");
         }
@@ -180,6 +200,15 @@ public class TrajetServiceImpl implements TrajetService {
     public void annulerTrajet(Long trajetId, Long conducteurId) {
         Trajet trajet = trajetRepository.findById(trajetId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trajet introuvable"));
+
+        MDC.put("businessId", "trajet-" + trajetId);
+
+        SecurityUtils.getCurrentUserEmail().ifPresent(email -> {
+            if (trajet.getConducteur().getUtilisateur() == null
+                    || !email.equals(trajet.getConducteur().getUtilisateur().getEmail())) {
+                throw new ForbiddenException("vous n'etes pas proprietaire de ce trajet");
+            }
+        });
 
         if(!trajet.getConducteur().getId().equals(conducteurId)){
             throw new ForbiddenException("vous n'etes pas proprietaire de ce trajet");

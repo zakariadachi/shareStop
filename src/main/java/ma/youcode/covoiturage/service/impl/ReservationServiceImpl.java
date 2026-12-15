@@ -12,7 +12,9 @@ import ma.youcode.covoiturage.mapper.ReservationMapper;
 import ma.youcode.covoiturage.repository.PassagerRepository;
 import ma.youcode.covoiturage.repository.ReservationRepository;
 import ma.youcode.covoiturage.repository.TrajetRepository;
+import ma.youcode.covoiturage.security.SecurityUtils;
 import ma.youcode.covoiturage.service.ReservationService;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +44,13 @@ public class ReservationServiceImpl implements ReservationService {
         log.info("Création d'une réservation pour le passager ID {} sur le trajet ID {}", dto.passagerId(), dto.trajetId());
         Passager passager = passagerRepository.findById(dto.passagerId())
                 .orElseThrow(()->new ResourceNotFoundException("Passager introuvable"));
+
+        SecurityUtils.getCurrentUserEmail().ifPresent(email -> {
+            if (passager.getUtilisateur() == null || !email.equals(passager.getUtilisateur().getEmail())) {
+                log.warn("Réservation refusée : {} tente de réserver pour le passager ID {}", email, dto.passagerId());
+                throw new ForbiddenException("Vous ne pouvez réserver que pour votre propre compte");
+            }
+        });
 
         Trajet trajet = trajetRepository.findById(dto.trajetId())
                 .orElseThrow(()->new ResourceNotFoundException("Trajet introuvable"));
@@ -93,6 +102,7 @@ public class ReservationServiceImpl implements ReservationService {
         reservation.setPointArrivee(pointArrivee);
 
         Reservation reservationEnregistre = reservationRepository.save(reservation);
+        MDC.put("businessId", "reservation-" + reservationEnregistre.getId());
 
         if(dto.nombrePlaces() == placesDisponibles){
             trajet.setStatut(StatutTrajet.COMPLET);
@@ -110,15 +120,32 @@ public class ReservationServiceImpl implements ReservationService {
     public ReservationResponseDTO trouverParId(Long id) {
         Reservation reservation = reservationRepository.findById(id)
                 .orElseThrow(()->new ResourceNotFoundException("Reservation introuvable"));
+        MDC.put("businessId", "reservation-" + id);
+        SecurityUtils.getCurrentUserEmail().ifPresent(email -> {
+            boolean isPassagerOwner = reservation.getPassager().getUtilisateur() != null
+                    && email.equals(reservation.getPassager().getUtilisateur().getEmail());
+            boolean isConducteurOwner = reservation.getTrajet().getConducteur().getUtilisateur() != null
+                    && email.equals(reservation.getTrajet().getConducteur().getUtilisateur().getEmail());
+            if (!isPassagerOwner && !isConducteurOwner) {
+                log.warn("Accès refusé : {} tente de consulter la réservation ID {}", email, id);
+                throw new ForbiddenException("Vous n'êtes pas autorisé à consulter cette réservation");
+            }
+        });
         return reservationMapper.toResponseDTO(reservation);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<ReservationResponseDTO> trouverParPassager(Long passagerId) {
-        if(!passagerRepository.existsById(passagerId)){
-            throw new ResourceNotFoundException("passager introuvable");
-        }
+        Passager passager = passagerRepository.findById(passagerId)
+                .orElseThrow(() -> new ResourceNotFoundException("passager introuvable"));
+
+        SecurityUtils.getCurrentUserEmail().ifPresent(email -> {
+            if (passager.getUtilisateur() == null || !email.equals(passager.getUtilisateur().getEmail())) {
+                log.warn("Accès refusé : {} tente de consulter les réservations du passager ID {}", email, passagerId);
+                throw new ForbiddenException("Vous ne pouvez consulter que vos propres réservations");
+            }
+        });
 
         return reservationRepository.findByPassagerId(passagerId).stream()
                 .map(reservationMapper::toResponseDTO)
@@ -128,7 +155,17 @@ public class ReservationServiceImpl implements ReservationService {
     @Override
     @Transactional(readOnly = true)
     public List<ReservationResponseDTO> trouverParConducteur(Long conducteurId) {
-        return reservationRepository.findByTrajetConducteurId(conducteurId).stream()
+        List<Reservation> reservations = reservationRepository.findByTrajetConducteurId(conducteurId);
+        SecurityUtils.getCurrentUserEmail().ifPresent(email -> {
+            boolean unauthorized = reservations.stream().anyMatch(r ->
+                    r.getTrajet().getConducteur().getUtilisateur() == null
+                            || !email.equals(r.getTrajet().getConducteur().getUtilisateur().getEmail()));
+            if (unauthorized) {
+                log.warn("Accès refusé : {} tente de consulter les réservations du conducteur ID {}", email, conducteurId);
+                throw new ForbiddenException("Vous ne pouvez consulter que les réservations de vos propres trajets");
+            }
+        });
+        return reservations.stream()
                 .map(reservationMapper::toResponseDTO)
                 .toList();
     }
@@ -138,6 +175,16 @@ public class ReservationServiceImpl implements ReservationService {
     public void annulerReservation(Long reservationId, Long passagerId) {
         Reservation reservation = reservationRepository.findById(reservationId)
                 .orElseThrow(()->new ResourceNotFoundException("reservationIntrouvable"));
+
+        MDC.put("businessId", "reservation-" + reservationId);
+
+        SecurityUtils.getCurrentUserEmail().ifPresent(email -> {
+            if (reservation.getPassager().getUtilisateur() == null
+                    || !email.equals(reservation.getPassager().getUtilisateur().getEmail())) {
+                log.warn("Annulation refusée : {} tente d'annuler la réservation ID {}", email, reservationId);
+                throw new ForbiddenException("vous n'etes pas le proprietaire de cette reservation");
+            }
+        });
 
         if(!reservation.getPassager().getId().equals(passagerId)){
             log.warn("Annulation refusée : passager ID {} n'est pas propriétaire de la réservation ID {}", passagerId, reservationId);

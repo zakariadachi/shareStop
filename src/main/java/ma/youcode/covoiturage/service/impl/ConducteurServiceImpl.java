@@ -4,9 +4,11 @@ package ma.youcode.covoiturage.service.impl;
 import ma.youcode.covoiturage.dto.ConducteurRequestDTO;
 import ma.youcode.covoiturage.dto.ConducteurResponseDTO;
 import ma.youcode.covoiturage.entity.Conducteur;
+import ma.youcode.covoiturage.exception.ForbiddenException;
 import ma.youcode.covoiturage.exception.ResourceNotFoundException;
 import ma.youcode.covoiturage.mapper.ConducteurMapper;
 import ma.youcode.covoiturage.repository.ConducteurRepository;
+import ma.youcode.covoiturage.security.SecurityUtils;
 import lombok.extern.slf4j.Slf4j;
 import ma.youcode.covoiturage.service.ConducteurService;
 import org.springframework.stereotype.Service;
@@ -55,6 +57,13 @@ public class ConducteurServiceImpl implements ConducteurService {
                     log.warn("Modification impossible: conducteur introuvable avec l'ID: {}", id);
                     return new ResourceNotFoundException("Conducteur introuvable");
                 });
+
+        SecurityUtils.getCurrentUserEmail().ifPresent(email -> {
+            if (conducteur.getUtilisateur() == null || !email.equals(conducteur.getUtilisateur().getEmail())) {
+                log.warn("Modification refusée : {} tente de modifier le conducteur ID {}", email, id);
+                throw new ForbiddenException("Vous ne pouvez modifier que votre propre profil");
+            }
+        });
 
         conducteurMapper.updateEntity(dto, conducteur);
 

@@ -12,7 +12,6 @@ import ma.youcode.covoiturage.dto.ConducteurRequestDTO;
 import ma.youcode.covoiturage.dto.ConducteurResponseDTO;
 import ma.youcode.covoiturage.exception.ErrorResponse;
 import ma.youcode.covoiturage.service.ConducteurService;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -67,9 +66,12 @@ public class ConducteurController {
             @ApiResponse(responseCode = "404", description = "Conducteur non trouvé",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "409", description = "Conflit — email déjà utilisé par un autre conducteur",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Accès interdit — impossible de modifier le profil d'un autre conducteur",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PutMapping("/{id}")
+
     public ConducteurResponseDTO modifier(
             @Parameter(description = "Identifiant du conducteur à modifier", example = "1")
             @PathVariable Long id,

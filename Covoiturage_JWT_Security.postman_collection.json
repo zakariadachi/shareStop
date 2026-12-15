@@ -1,0 +1,336 @@
+{
+  "info": {
+    "name": "Covoiturage JWT Security - Tests",
+    "description": "Collection Postman couvrant l'authentification JWT (login, refresh avec rotation, logout) et les scénarios 401 / 403 (rôles et ownership).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "conducteurEmail", "value": "", "type": "string" },
+    { "key": "conducteur2Email", "value": "", "type": "string" },
+    { "key": "passagerEmail", "value": "", "type": "string" },
+    { "key": "password", "value": "Password123!", "type": "string" },
+    { "key": "conducteurId", "value": "", "type": "string" },
+    { "key": "vehiculeId", "value": "", "type": "string" },
+    { "key": "accessToken", "value": "", "type": "string" },
+    { "key": "refreshToken", "value": "", "type": "string" },
+    { "key": "oldRefreshToken", "value": "", "type": "string" },
+    { "key": "passagerAccessToken", "value": "", "type": "string" },
+    { "key": "conducteur2AccessToken", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Setup - Register Conducteur 1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+              "var json = pm.response.json();",
+              "pm.collectionVariables.set('conducteurEmail', json.email);",
+              "pm.collectionVariables.set('conducteurId', json.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nom\": \"Alami\",\n  \"prenom\": \"Hamid\",\n  \"email\": \"hamid_{{$timestamp}}@test.ma\",\n  \"password\": \"{{password}}\",\n  \"telephone\": \"0612345678\",\n  \"numeroPermis\": \"PERM-{{$timestamp}}\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/register/conducteur", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register", "conducteur"] }
+      }
+    },
+    {
+      "name": "2. Setup - Register Passager",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+              "var json = pm.response.json();",
+              "pm.collectionVariables.set('passagerEmail', json.email);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nom\": \"Bennani\",\n  \"prenom\": \"Salma\",\n  \"email\": \"salma_{{$timestamp}}@test.ma\",\n  \"password\": \"{{password}}\",\n  \"telephone\": \"0698765432\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/register/passager", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register", "passager"] }
+      }
+    },
+    {
+      "name": "3. Scénario 1 - Login Conducteur Valide (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "var json = pm.response.json();",
+              "pm.test('Contient accessToken et refreshToken', () => {",
+              "    pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+              "    pm.expect(json.refreshToken).to.be.a('string').and.not.empty;",
+              "    pm.expect(json.tokenType).to.eql('Bearer');",
+              "});",
+              "pm.collectionVariables.set('accessToken', json.accessToken);",
+              "pm.collectionVariables.set('refreshToken', json.refreshToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{conducteurEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+      }
+    },
+    {
+      "name": "4. Scénario 2 - Login Mauvais Mot de Passe (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));",
+              "pm.test('Format JSON ErrorResponse', () => pm.expect(pm.response.json().code).to.eql(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{conducteurEmail}}\",\n  \"password\": \"MauvaisMotDePasse!\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+      }
+    },
+    {
+      "name": "5. Scénario 3 - Endpoint Protégé avec Token Valide (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/api/conducteurs", "host": ["{{baseUrl}}"], "path": ["api", "conducteurs"] }
+      }
+    },
+    {
+      "name": "6. Scénario 4 - Endpoint Protégé Sans Token (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));",
+              "pm.test('Format JSON ErrorResponse', () => pm.expect(pm.response.json().code).to.eql(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/api/conducteurs", "host": ["{{baseUrl}}"], "path": ["api", "conducteurs"] }
+      }
+    },
+    {
+      "name": "7. Scénario 6 - Refresh Token Valide avec Rotation (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "var json = pm.response.json();",
+              "pm.collectionVariables.set('oldRefreshToken', pm.collectionVariables.get('refreshToken'));",
+              "pm.collectionVariables.set('accessToken', json.accessToken);",
+              "pm.collectionVariables.set('refreshToken', json.refreshToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/refresh", "host": ["{{baseUrl}}"], "path": ["api", "auth", "refresh"] }
+      }
+    },
+    {
+      "name": "8. Scénario 6b - Réutilisation Ancien Refresh Token (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{oldRefreshToken}}\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/refresh", "host": ["{{baseUrl}}"], "path": ["api", "auth", "refresh"] }
+      }
+    },
+    {
+      "name": "9. Scénario 9 - Conducteur tente de réserver (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"passagerId\": 1,\n  \"trajetId\": 1,\n  \"pointDepartId\": 1,\n  \"pointArriveeId\": 2,\n  \"nombrePlaces\": 1\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/reservations", "host": ["{{baseUrl}}"], "path": ["api", "reservations"] }
+      }
+    },
+    {
+      "name": "10. Login Passager",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('passagerAccessToken', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{passagerEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+      }
+    },
+    {
+      "name": "11. Scénario 8 - Passager tente de publier un trajet (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{passagerAccessToken}}", "type": "string" }] },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"placesProposees\": 3,\n  \"conducteurId\": 1,\n  \"vehiculeId\": 1,\n  \"pointsArret\": [\n    { \"ville\": \"Casablanca\", \"heurePassage\": \"2027-06-01T08:00:00\", \"prixDepuisDepart\": 0.00, \"ordre\": 0 },\n    { \"ville\": \"Marrakech\", \"heurePassage\": \"2027-06-01T11:00:00\", \"prixDepuisDepart\": 80.00, \"ordre\": 1 }\n  ]\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/trajets", "host": ["{{baseUrl}}"], "path": ["api", "trajets"] }
+      }
+    },
+    {
+      "name": "12. Scénario 7a - Logout (204)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 204 No Content', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/logout", "host": ["{{baseUrl}}"], "path": ["api", "auth", "logout"] }
+      }
+    },
+    {
+      "name": "13. Scénario 7b - Utilisation Refresh Token révoqué (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/refresh", "host": ["{{baseUrl}}"], "path": ["api", "auth", "refresh"] }
+      }
+    }
+  ]
+}
