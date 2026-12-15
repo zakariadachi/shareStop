@@ -78,12 +78,6 @@ public class ConducteurServiceImpl implements ConducteurService {
                         new ResourceNotFoundException("Conducteur introuvable")
                 );
 
-        SecurityUtils.getCurrentUserEmail().ifPresent(email -> {
-            if (conducteur.getUtilisateur() == null || !email.equals(conducteur.getUtilisateur().getEmail())) {
-                log.warn("Modification refusée : {} tente de modifier le conducteur ID {}", email, id);
-                throw new ForbiddenException("Vous ne pouvez modifier que votre propre profil");
-            }
-        });
 
         conducteurMapper.updateEntity(dto, conducteur);
 
