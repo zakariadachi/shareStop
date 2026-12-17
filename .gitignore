@@ -31,3 +31,15 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Environment variables / secrets
+.env
+.env.*
+!.env.example
+
+# Application logs
+logs/
+*.log
+
+# Local backup files
+compose-api-backup.yaml
