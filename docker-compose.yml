@@ -5,14 +5,14 @@ services:
     restart: unless-stopped
     environment:
         POSTGRES_DB: covoiturage_db
-        POSTGRES_USER: ${DB_USERNAME}
-        POSTGRES_PASSWORD: ${DB_PASSWORD}
+        POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in .env}
+        POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U covoiturage_user -d covoiturage_db"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -29,13 +29,16 @@ services:
         condition: service_healthy
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/covoiturage_db
-      DB_USERNAME: ${DB_USERNAME}
-      DB_PASSWORD: ${DB_PASSWORD}
-      JWT_SECRET: ${JWT_SECRET}
+      DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
     ports:
       - "8080:8080"
+    volumes:
+      - ./logs:/app/logs
 
   elasticsearch:
+    profiles: [elk]
     image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
     container_name: covoiturage_elasticsearch
     restart: unless-stopped
@@ -44,7 +47,7 @@ services:
       - xpack.security.enabled=false
       - ES_JAVA_OPTS=-Xms512m -Xmx512m
     ports:
-      - "9200:9200"
+      - "127.0.0.1:9200:9200"
     volumes:
       - es_data:/usr/share/elasticsearch/data
     healthcheck:
@@ -54,6 +57,7 @@ services:
       retries: 5
 
   logstash:
+    profiles: [elk]
     image: docker.elastic.co/logstash/logstash:8.15.0
     container_name: covoiturage_logstash
     restart: unless-stopped
@@ -67,6 +71,7 @@ services:
       - LS_JAVA_OPTS=-Xms256m -Xmx256m
 
   kibana:
+    profiles: [elk]
     image: docker.elastic.co/kibana/kibana:8.15.0
     container_name: covoiturage_kibana
     restart: unless-stopped
@@ -74,7 +79,7 @@ services:
       elasticsearch:
         condition: service_healthy
     ports:
-      - "5601:5601"
+      - "127.0.0.1:5601:5601"
     environment:
       - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
 
