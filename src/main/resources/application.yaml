@@ -3,9 +3,9 @@ spring:
     name: covoiturage
 
   datasource:
-    url: jdbc:postgresql://localhost:5434/covoiturage_db
-    username: covoiturage_user
-    password: covoiturage_password
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/covoiturage_db}
+    username: ${DB_USERNAME:covoiturage_user}
+    password: ${DB_PASSWORD:covoiturage_password}
     driver-class-name: org.postgresql.Driver
 
   jpa:
