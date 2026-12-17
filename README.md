@@ -1,5 +1,7 @@
 # Plateforme de Covoiturage Multi-Étapes
 
+[![CI](https://github.com/zakariadachi/shareStop/actions/workflows/ci.yml/badge.svg)](https://github.com/zakariadachi/shareStop/actions/workflows/ci.yml)
+
 Application backend développée avec **Java 25** et **Spring Boot 4**, sécurisée avec **Spring Security (JWT Access Token + Refresh Token avec rotation)**, contrôle d'accès par **rôles et ownership**, et observabilité centralisée avec **Elasticsearch, Logstash et Kibana**.
 
 ---
@@ -69,6 +71,19 @@ Pour activer les journaux centralisés, lancez `docker compose --profile elk up 
 - Kibana : `http://localhost:5601`
 
 ---
+
+## CI/CD avec GitHub Actions
+
+Le [workflow CI](.github/workflows/ci.yml) lance `./mvnw -B -ntp clean verify` sous Java 25 à chaque push et pour les pull requests vers toutes les branches. Maven compile le projet, exécute les tests et vérifie le seuil JaCoCo existant de 81 % sur le module paiement.
+
+Seul un push sur `main` après réussite du job `build` déclenche `publish`. Docker Buildx construit l’image depuis la racine du dépôt. Docker Hub reçoit deux tags pour la même image, `<utilisateur>/sharestop:latest` et `<utilisateur>/sharestop:<SHA complet du commit>`.
+
+Avant la première publication, préparez le dépôt Docker Hub `sharestop`. Dans GitHub, ouvrez **Settings → Secrets and variables → Actions → New repository secret** et créez deux secrets.
+
+- `DOCKERHUB_USERNAME` contient le nom du compte Docker Hub propriétaire du dépôt.
+- `DOCKERHUB_TOKEN` contient un jeton Docker Hub autorisé à lire et écrire dans ce dépôt.
+
+Seul le job de publication utilise ces secrets. Les tests utilisent H2 et ne nécessitent aucun fichier `.env`.
 
 ## 🧪 Tests
 
