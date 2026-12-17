@@ -1,12 +1,12 @@
 # Plateforme de Covoiturage Multi-Étapes
 
-Application backend développée avec **Java 17** et **Spring Boot 4**, sécurisée avec **Spring Security (JWT Access Token + Refresh Token avec rotation)**, contrôle d'accès par **rôles et ownership**, et observabilité centralisée avec **Elasticsearch, Logstash et Kibana**.
+Application backend développée avec **Java 25** et **Spring Boot 4**, sécurisée avec **Spring Security (JWT Access Token + Refresh Token avec rotation)**, contrôle d'accès par **rôles et ownership**, et observabilité centralisée avec **Elasticsearch, Logstash et Kibana**.
 
 ---
 
 ## 🚀 Technologies utilisées
 
-- **Langage & Framework** : Java 17, Spring Boot 4.1.2
+- **Langage & Framework** : Java 25, Spring Boot 4.1.2
 - **Sécurité** : Spring Security, JWT (`jjwt 0.12.6`), `BCryptPasswordEncoder`, Refresh Token SHA-256 avec rotation
 - **Accès aux données** : Spring Data JPA, Hibernate ORM, PostgreSQL (Prod), H2 (Tests)
 - **Migrations SQL** : Liquibase (`001` à `008-create-refresh-token.yaml`)
@@ -55,9 +55,14 @@ Application backend développée avec **Java 17** et **Spring Boot 4**, sécuris
 ## 🛠️ Démarrage (Docker Compose + Application)
 
 ```bash
-docker compose up -d
-./mvnw clean spring-boot:run
+docker compose up -d --build
 ```
+
+Au premier lancement, si `.env` est absent, copiez `.env.example` vers `.env` et renseignez les trois valeurs avant de lancer la commande. Choisissez un mot de passe unique et générez JWT_SECRET avec `openssl rand -base64 32`. Conservez les identifiants du volume existant. Modifier le fichier seul ne change pas le mot de passe du rôle PostgreSQL.
+
+Docker construit le JAR avec le wrapper Maven et le JDK 25. Seuls le JRE et le JAR sont nécessaires à l’exécution. Le premier build nécessite un accès Internet. Les tests se lancent séparément avec `./mvnw test` ou `.\mvnw.cmd test` sous Windows avec un JDK 25.
+
+Pour activer les journaux centralisés, lancez `docker compose --profile elk up -d --build`. Pour arrêter uniquement ELK, utilisez `docker compose --profile elk stop kibana logstash elasticsearch`. Le profil ne coupe pas les services déjà démarrés. Évitez `down -v` qui supprime les volumes.
 
 - API : `http://localhost:8080`
 - Elasticsearch : `http://localhost:9200`
