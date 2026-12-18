@@ -1,7 +1,6 @@
 package ma.youcode.covoiturage.paiement.service.impl;
 
 import ma.youcode.covoiturage.dto.ReservationResponseDTO;
-import ma.youcode.covoiturage.entity.Passager;
 import ma.youcode.covoiturage.entity.StatutReservation;
 import ma.youcode.covoiturage.exception.BusinessRuleException;
 import ma.youcode.covoiturage.exception.ForbiddenException;
@@ -59,23 +58,13 @@ class PaiementServiceImplTest {
     @InjectMocks
     private PaiementServiceImpl paiementService;
 
-    private Passager salma;
-    private Passager imane;
+    private static final Long SALMA_ID = 1L;
+    private static final Long IMANE_ID = 2L;
     private ReservationResponseDTO reservationConfirmee;
     private ReservationResponseDTO reservationAnnulee;
 
     @BeforeEach
     void setUp() {
-        salma = new Passager();
-        salma.setId(1L);
-        salma.setNom("Bennani");
-        salma.setPrenom("Salma");
-
-        imane = new Passager();
-        imane.setId(2L);
-        imane.setNom("Idrissi");
-        imane.setPrenom("Imane");
-
         reservationConfirmee = new ReservationResponseDTO(
                 10L, 1, new BigDecimal("50.0"), LocalDateTime.now(),
                 StatutReservation.CONFIRMEE, 1L, 100L, 1L, "Settat", 2L, "Marrakech"
@@ -102,7 +91,7 @@ class PaiementServiceImplTest {
         PaiementRequest request = new PaiementRequest(10L, ModePaiement.CARTE);
 
         when(reservationService.trouverParId(10L)).thenReturn(reservationConfirmee);
-        when(currentUserService.getPassagerConnecte("salma@test.ma")).thenReturn(salma);
+        when(currentUserService.getPassagerConnecteId("salma@test.ma")).thenReturn(SALMA_ID);
         when(paiementRepository.existsByReservationIdAndStatut(10L, StatutPaiement.PAYE)).thenReturn(false);
 
         Paiement saved = Paiement.builder()
@@ -157,7 +146,7 @@ class PaiementServiceImplTest {
         );
 
         when(reservationService.trouverParId(10L)).thenReturn(reservationConfirmee);
-        when(currentUserService.getPassagerConnecte("imane@test.ma")).thenReturn(imane);
+        when(currentUserService.getPassagerConnecteId("imane@test.ma")).thenReturn(IMANE_ID);
 
         assertThatThrownBy(() -> paiementService.payer(request))
                 .isInstanceOf(ForbiddenException.class)
@@ -172,7 +161,7 @@ class PaiementServiceImplTest {
         PaiementRequest request = new PaiementRequest(11L, ModePaiement.CARTE);
 
         when(reservationService.trouverParId(11L)).thenReturn(reservationAnnulee);
-        when(currentUserService.getPassagerConnecte("salma@test.ma")).thenReturn(salma);
+        when(currentUserService.getPassagerConnecteId("salma@test.ma")).thenReturn(SALMA_ID);
 
         assertThatThrownBy(() -> paiementService.payer(request))
                 .isInstanceOf(BusinessRuleException.class)
@@ -187,7 +176,7 @@ class PaiementServiceImplTest {
         PaiementRequest request = new PaiementRequest(10L, ModePaiement.ESPECES);
 
         when(reservationService.trouverParId(10L)).thenReturn(reservationConfirmee);
-        when(currentUserService.getPassagerConnecte("salma@test.ma")).thenReturn(salma);
+        when(currentUserService.getPassagerConnecteId("salma@test.ma")).thenReturn(SALMA_ID);
         when(paiementRepository.existsByReservationIdAndStatut(10L, StatutPaiement.PAYE)).thenReturn(true);
 
         assertThatThrownBy(() -> paiementService.payer(request))
@@ -214,7 +203,7 @@ class PaiementServiceImplTest {
         );
 
         when(paiementRepository.findById(1L)).thenReturn(Optional.of(paiement));
-        when(currentUserService.getPassagerConnecte("salma@test.ma")).thenReturn(salma);
+        when(currentUserService.getPassagerConnecteId("salma@test.ma")).thenReturn(SALMA_ID);
         when(reservationService.trouverParId(10L)).thenReturn(reservationConfirmee);
         when(paiementMapper.toResponse(paiement)).thenReturn(response);
 
@@ -248,7 +237,7 @@ class PaiementServiceImplTest {
         );
 
         when(paiementRepository.findById(1L)).thenReturn(Optional.of(paiement));
-        when(currentUserService.getPassagerConnecte("imane@test.ma")).thenReturn(imane);
+        when(currentUserService.getPassagerConnecteId("imane@test.ma")).thenReturn(IMANE_ID);
         when(reservationService.trouverParId(10L)).thenReturn(reservationConfirmee);
 
         assertThatThrownBy(() -> paiementService.trouverParId(1L))
@@ -272,7 +261,7 @@ class PaiementServiceImplTest {
                 1L, 10L, new BigDecimal("50.00"), ModePaiement.CARTE, StatutPaiement.PAYE, paiement.getDatePaiement(), null
         );
 
-        when(currentUserService.getPassagerConnecte("salma@test.ma")).thenReturn(salma);
+        when(currentUserService.getPassagerConnecteId("salma@test.ma")).thenReturn(SALMA_ID);
         when(reservationService.trouverParPassager(1L)).thenReturn(List.of(reservationConfirmee));
         when(paiementRepository.findAllByReservationIdIn(List.of(10L), pageable))
                 .thenReturn(new PageImpl<>(List.of(paiement), pageable, 1));
@@ -290,7 +279,7 @@ class PaiementServiceImplTest {
     void trouverMesPaiements_SansReservations_RetournePageVide() {
         Pageable pageable = PageRequest.of(0, 10);
 
-        when(currentUserService.getPassagerConnecte("salma@test.ma")).thenReturn(salma);
+        when(currentUserService.getPassagerConnecteId("salma@test.ma")).thenReturn(SALMA_ID);
         when(reservationService.trouverParPassager(1L)).thenReturn(List.of());
 
         Page<PaiementResponse> page = paiementService.trouverMesPaiements(pageable);
@@ -312,7 +301,7 @@ class PaiementServiceImplTest {
                 .build();
 
         when(paiementRepository.findById(2L)).thenReturn(Optional.of(paiement));
-        when(currentUserService.getPassagerConnecte("salma@test.ma")).thenReturn(salma);
+        when(currentUserService.getPassagerConnecteId("salma@test.ma")).thenReturn(SALMA_ID);
         when(reservationService.trouverParId(11L)).thenReturn(reservationAnnulee);
         when(paiementRepository.save(paiement)).thenReturn(paiement);
 
@@ -353,7 +342,7 @@ class PaiementServiceImplTest {
         );
 
         when(paiementRepository.findById(2L)).thenReturn(Optional.of(paiement));
-        when(currentUserService.getPassagerConnecte("imane@test.ma")).thenReturn(imane);
+        when(currentUserService.getPassagerConnecteId("imane@test.ma")).thenReturn(IMANE_ID);
         when(reservationService.trouverParId(11L)).thenReturn(reservationAnnulee);
 
         assertThatThrownBy(() -> paiementService.rembourser(2L))
@@ -372,7 +361,7 @@ class PaiementServiceImplTest {
                 .build();
 
         when(paiementRepository.findById(1L)).thenReturn(Optional.of(paiement));
-        when(currentUserService.getPassagerConnecte("salma@test.ma")).thenReturn(salma);
+        when(currentUserService.getPassagerConnecteId("salma@test.ma")).thenReturn(SALMA_ID);
         when(reservationService.trouverParId(10L)).thenReturn(reservationConfirmee);
 
         assertThatThrownBy(() -> paiementService.rembourser(1L))
@@ -392,7 +381,7 @@ class PaiementServiceImplTest {
                 .build();
 
         when(paiementRepository.findById(2L)).thenReturn(Optional.of(paiement));
-        when(currentUserService.getPassagerConnecte("salma@test.ma")).thenReturn(salma);
+        when(currentUserService.getPassagerConnecteId("salma@test.ma")).thenReturn(SALMA_ID);
         when(reservationService.trouverParId(11L)).thenReturn(reservationAnnulee);
 
         assertThatThrownBy(() -> paiementService.rembourser(2L))

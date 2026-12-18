@@ -26,6 +26,10 @@ public class CurrentUserService {
         return utilisateur.getConducteur();
     }
 
+    public Long getPassagerConnecteId(String email) {
+        return getPassagerConnecte(email).getId();
+    }
+
     public Passager getPassagerConnecte(String email) {
         Utilisateur utilisateur = utilisateurRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));

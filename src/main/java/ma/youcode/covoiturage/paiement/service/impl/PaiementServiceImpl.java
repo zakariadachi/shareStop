@@ -3,7 +3,6 @@ package ma.youcode.covoiturage.paiement.service.impl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ma.youcode.covoiturage.dto.ReservationResponseDTO;
-import ma.youcode.covoiturage.entity.Passager;
 import ma.youcode.covoiturage.entity.StatutReservation;
 import ma.youcode.covoiturage.exception.BusinessRuleException;
 import ma.youcode.covoiturage.exception.ForbiddenException;
@@ -45,10 +44,10 @@ public class PaiementServiceImpl implements PaiementService {
         ReservationResponseDTO reservation = reservationService.trouverParId(request.reservationId());
 
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        Passager passager = currentUserService.getPassagerConnecte(email);
+        Long passagerId = currentUserService.getPassagerConnecteId(email);
 
-        if (!passager.getId().equals(reservation.passagerId())) {
-            log.warn("Paiement refusé : passager {} tente de payer la réservation ID {}", passager.getId(), request.reservationId());
+        if (!passagerId.equals(reservation.passagerId())) {
+            log.warn("Paiement refusé : passager {} tente de payer la réservation ID {}", passagerId, request.reservationId());
             throw new ForbiddenException("Vous ne pouvez payer que vos propres réservations");
         }
 
@@ -85,12 +84,12 @@ public class PaiementServiceImpl implements PaiementService {
                 .orElseThrow(() -> new ResourceNotFoundException("Paiement introuvable"));
 
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        Passager passager = currentUserService.getPassagerConnecte(email);
+        Long passagerId = currentUserService.getPassagerConnecteId(email);
 
         ReservationResponseDTO reservation = reservationService.trouverParId(paiement.getReservationId());
 
-        if (!passager.getId().equals(reservation.passagerId())) {
-            log.warn("Accès refusé : passager {} tente de consulter le paiement ID {}", passager.getId(), id);
+        if (!passagerId.equals(reservation.passagerId())) {
+            log.warn("Accès refusé : passager {} tente de consulter le paiement ID {}", passagerId, id);
             throw new ForbiddenException("Vous ne pouvez consulter que vos propres paiements");
         }
 
@@ -101,9 +100,9 @@ public class PaiementServiceImpl implements PaiementService {
     public Page<PaiementResponse> trouverMesPaiements(Pageable pageable) {
 
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        Passager passager = currentUserService.getPassagerConnecte(email);
+        Long passagerId = currentUserService.getPassagerConnecteId(email);
 
-        List<Long> reservationIds = reservationService.trouverParPassager(passager.getId())
+        List<Long> reservationIds = reservationService.trouverParPassager(passagerId)
                 .stream()
                 .map(ReservationResponseDTO::id)
                 .toList();
@@ -124,12 +123,12 @@ public class PaiementServiceImpl implements PaiementService {
                 .orElseThrow(() -> new ResourceNotFoundException("Paiement introuvable"));
 
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        Passager passager = currentUserService.getPassagerConnecte(email);
+        Long passagerId = currentUserService.getPassagerConnecteId(email);
 
         ReservationResponseDTO reservation = reservationService.trouverParId(paiement.getReservationId());
 
-        if (!passager.getId().equals(reservation.passagerId())) {
-            log.warn("Remboursement refusé : passager {} tente de rembourser le paiement ID {}", passager.getId(), paiementId);
+        if (!passagerId.equals(reservation.passagerId())) {
+            log.warn("Remboursement refusé : passager {} tente de rembourser le paiement ID {}", passagerId, paiementId);
             throw new ForbiddenException("Vous ne pouvez rembourser que vos propres paiements");
         }
 
