@@ -61,7 +61,8 @@ public class SecurityConfig {
                         // Véhicules : CONDUCTEUR uniquement
                         .requestMatchers("/api/vehicules/**").hasRole("CONDUCTEUR")
 
-                        // Trajets : CONDUCTEUR pour publier/terminer/annuler, CONDUCTEUR ou PASSAGER pour consulter/rechercher
+                        // Trajets : GET /api/trajets public, CONDUCTEUR pour publier/terminer/annuler, CONDUCTEUR ou PASSAGER pour consulter/rechercher
+                        .requestMatchers(HttpMethod.GET, "/api/trajets").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/trajets").hasRole("CONDUCTEUR")
                         .requestMatchers(HttpMethod.POST, "/api/trajets/*/terminer").hasRole("CONDUCTEUR")
                         .requestMatchers(HttpMethod.POST, "/api/trajets/*/annuler").hasRole("CONDUCTEUR")
