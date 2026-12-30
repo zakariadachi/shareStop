@@ -297,7 +297,7 @@ class PaiementServiceImplTest {
                 .montant(new BigDecimal("160.00"))
                 .mode(ModePaiement.CARTE)
                 .statut(StatutPaiement.PAYE)
-                .datePaiement(LocalDateTime.now().minusDays(1))
+                .datePaiement(LocalDateTime.now().minusHours(23))
                 .build();
 
         when(paiementRepository.findById(2L)).thenReturn(Optional.of(paiement));
@@ -387,6 +387,26 @@ class PaiementServiceImplTest {
         assertThatThrownBy(() -> paiementService.rembourser(2L))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("statut PAYE");
+
+        verify(paiementRepository, never()).save(any());
+    }
+
+    @Test
+    void rembourser_DelaiDe24HeuresDepasse_Conflict() {
+        Paiement paiement = Paiement.builder()
+                .id(2L)
+                .reservationId(11L)
+                .statut(StatutPaiement.PAYE)
+                .datePaiement(LocalDateTime.now().minusHours(25))
+                .build();
+
+        when(paiementRepository.findById(2L)).thenReturn(Optional.of(paiement));
+        when(currentUserService.getPassagerConnecteId("salma@test.ma")).thenReturn(SALMA_ID);
+        when(reservationService.trouverParId(11L)).thenReturn(reservationAnnulee);
+
+        assertThatThrownBy(() -> paiementService.rembourser(2L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("24 h");
 
         verify(paiementRepository, never()).save(any());
     }

@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/trajets")
@@ -52,6 +53,13 @@ public class TrajetController {
     ) {
         TrajetResponseDTO response = trajetService.creerTrajet(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @Operation(summary = "Lister tous les trajets", description = "Retourne la liste des trajets enregistrés avec leurs points d'arrêt ordonnés, conducteur, véhicule et places restantes.")
+    @ApiResponse(responseCode = "200", description = "Liste des trajets retournée avec succès")
+    @GetMapping
+    public ResponseEntity<List<TrajetResponseDTO>> listerTrajets() {
+        return ResponseEntity.ok(trajetService.listerTrajets());
     }
 
     @Operation(summary = "Trouver un trajet par ID", description = "Retourne les détails complets d'un trajet (arrêts ordonnés, conducteur, véhicule et places restantes).")
