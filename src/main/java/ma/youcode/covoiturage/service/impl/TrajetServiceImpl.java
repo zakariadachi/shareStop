@@ -156,9 +156,22 @@ public class TrajetServiceImpl implements TrajetService {
     public TrajetResponseDTO trouverParId(Long id) {
         Trajet trajet = trajetRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Trajet introuvable"));
-        Long placesReservees = reservationRepository.compterPlacesReservees(id, StatutReservation.CONFIRMEE);
+        return toTrajetResponseDTO(trajet);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TrajetResponseDTO> listerTrajets() {
+        return trajetRepository.findAllWithDetails().stream()
+                .map(this::toTrajetResponseDTO)
+                .toList();
+    }
+
+    private TrajetResponseDTO toTrajetResponseDTO(Trajet trajet) {
+        Long placesReservees = reservationRepository.compterPlacesReservees(trajet.getId(), StatutReservation.CONFIRMEE);
+        long placesReserveesCount = placesReservees != null ? placesReservees : 0L;
         Long placesProposees = trajet.getPlacesProposees() != null ? Long.valueOf(trajet.getPlacesProposees()) : 0L;
-        Long placesRestantes = placesProposees - placesReservees;
+        Long placesRestantes = placesProposees - placesReserveesCount;
         return trajetMapper.toResponseDTO(trajet, placesRestantes);
     }
 
