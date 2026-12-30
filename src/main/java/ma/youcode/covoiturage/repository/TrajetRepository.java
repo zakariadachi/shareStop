@@ -14,9 +14,18 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.domain.Pageable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface TrajetRepository extends JpaRepository<Trajet, Long> {
+
+    @EntityGraph(attributePaths = {
+            "conducteur",
+            "vehicule",
+            "pointsArret"
+    })
+    @Query("select distinct t from Trajet t")
+    List<Trajet> findAllWithDetails();
 
     @EntityGraph(attributePaths = {
             "conducteur",
