@@ -238,4 +238,62 @@ class TrajetServiceImplTest {
         assertThat(result.villeDepart()).isEqualTo("Casablanca");
         assertThat(result.villeArrivee()).isEqualTo("Marrakech");
     }
+
+    @Test
+    @DisplayName("Liste des trajets : retourne la liste avec places restantes, points d'arrêt, conducteur et véhicule")
+    void listerTrajets_Succes() {
+        Trajet trajet = new Trajet();
+        trajet.setId(10L);
+        trajet.setPlacesProposees(4);
+        trajet.setStatut(StatutTrajet.PUBLIE);
+        trajet.setConducteur(conducteur);
+        trajet.setVehicule(vehicule);
+
+        PointArret p1 = new PointArret();
+        p1.setId(100L);
+        p1.setVille("Casablanca");
+        p1.setOrdre(0);
+        p1.setPrixDepuisDepart(BigDecimal.ZERO);
+        p1.setHeurePassage(LocalDateTime.now().plusDays(1));
+        PointArret p2 = new PointArret();
+        p2.setId(101L);
+        p2.setVille("Rabat");
+        p2.setOrdre(1);
+        p2.setPrixDepuisDepart(new BigDecimal("40.00"));
+        p2.setHeurePassage(LocalDateTime.now().plusDays(1).plusHours(1));
+        trajet.setPointsArret(List.of(p1, p2));
+
+        List<PointArretResponseDTO> pointsDTO = List.of(
+                new PointArretResponseDTO(100L, "Casablanca", p1.getHeurePassage(), BigDecimal.ZERO, 0),
+                new PointArretResponseDTO(101L, "Rabat", p2.getHeurePassage(), new BigDecimal("40.00"), 1)
+        );
+
+        TrajetResponseDTO responseDTO = new TrajetResponseDTO(
+                10L, "Casablanca", "Rabat", p1.getHeurePassage(), 4, 3L, StatutTrajet.PUBLIE, 1L, 1L, pointsDTO
+        );
+
+        when(trajetRepository.findAllWithDetails()).thenReturn(List.of(trajet));
+        when(reservationRepository.compterPlacesReservees(10L, StatutReservation.CONFIRMEE)).thenReturn(1L);
+        when(trajetMapper.toResponseDTO(trajet, 3L)).thenReturn(responseDTO);
+
+        List<TrajetResponseDTO> result = trajetService.listerTrajets();
+
+        assertThat(result).hasSize(1);
+        TrajetResponseDTO dto = result.get(0);
+        assertThat(dto.placesRestantes()).isEqualTo(3L);
+        assertThat(dto.conducteurId()).isEqualTo(1L);
+        assertThat(dto.vehiculeId()).isEqualTo(1L);
+        assertThat(dto.pointsArret()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("Liste des trajets : retourne une liste vide si aucun trajet n'existe")
+    void listerTrajets_ListeVide() {
+        when(trajetRepository.findAllWithDetails()).thenReturn(List.of());
+
+        List<TrajetResponseDTO> result = trajetService.listerTrajets();
+
+        assertThat(result).isEmpty();
+        verify(reservationRepository, never()).compterPlacesReservees(anyLong(), any());
+    }
 }
