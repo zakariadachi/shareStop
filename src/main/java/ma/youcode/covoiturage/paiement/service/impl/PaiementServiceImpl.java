@@ -142,6 +142,10 @@ public class PaiementServiceImpl implements PaiementService {
             throw new BusinessRuleException("Seul un paiement avec le statut PAYE peut être remboursé");
         }
 
+        if (LocalDateTime.now().isAfter(paiement.getDatePaiement().plusHours(24))) {
+            throw new BusinessRuleException(" le paiement est depasse 24 h");
+        }
+
         paiement.setStatut(StatutPaiement.REMBOURSE);
         paiement.setDateRemboursement(LocalDateTime.now());
 
