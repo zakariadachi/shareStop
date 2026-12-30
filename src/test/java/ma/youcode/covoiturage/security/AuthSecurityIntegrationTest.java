@@ -415,4 +415,88 @@ class AuthSecurityIntegrationTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    @DisplayName("Accès public GET /api/trajets sans token -> 200 avec liste vide")
+    void accesPublic_GetTrajets_ListeVide_200() throws Exception {
+        mockMvc.perform(get("/api/trajets"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    @DisplayName("Accès public GET /api/trajets sans token -> 200 avec détails complets et places restantes, et /api/trajets/{id} reste protégé (401)")
+    void accesPublic_GetTrajets_AvecDonnees_EtProtectionAutresEndpoints() throws Exception {
+        registerAndLoginConducteur("public.cond@test.ma", "PERM-PUB-1");
+        registerAndLoginPassager("public.pass@test.ma");
+
+        Conducteur conducteur = utilisateurRepository.findByEmail("public.cond@test.ma").orElseThrow().getConducteur();
+        Passager passager = utilisateurRepository.findByEmail("public.pass@test.ma").orElseThrow().getPassager();
+
+        Vehicule vehicule = new Vehicule();
+        vehicule.setMarque("Dacia");
+        vehicule.setModele("Sandero");
+        vehicule.setImmatriculation("PUB-100-A");
+        vehicule.setCouleur("Blanc");
+        vehicule.setCapaciteMaximale(4);
+        vehicule.setConducteur(conducteur);
+        vehiculeRepository.save(vehicule);
+
+        Trajet trajet = new Trajet();
+        trajet.setConducteur(conducteur);
+        trajet.setVehicule(vehicule);
+        trajet.setPlacesProposees(4);
+        trajet.setStatut(StatutTrajet.PUBLIE);
+
+        PointArret p1 = new PointArret();
+        p1.setVille("Casablanca");
+        p1.setOrdre(0);
+        p1.setHeurePassage(LocalDateTime.now().plusDays(3));
+        p1.setPrixDepuisDepart(BigDecimal.ZERO);
+        p1.setTrajet(trajet);
+
+        PointArret p2 = new PointArret();
+        p2.setVille("Marrakech");
+        p2.setOrdre(1);
+        p2.setHeurePassage(LocalDateTime.now().plusDays(3).plusHours(3));
+        p2.setPrixDepuisDepart(new BigDecimal("90.00"));
+        p2.setTrajet(trajet);
+
+        trajet.getPointsArret().add(p1);
+        trajet.getPointsArret().add(p2);
+        trajetRepository.save(trajet);
+
+        Reservation reservation = new Reservation();
+        reservation.setPassager(passager);
+        reservation.setTrajet(trajet);
+        reservation.setPointDepart(p1);
+        reservation.setPointArrivee(p2);
+        reservation.setNombrePlaces(1);
+        reservation.setMontantTotal(new BigDecimal("90.00"));
+        reservation.setDateReservation(LocalDateTime.now());
+        reservation.setStatut(StatutReservation.CONFIRMEE);
+        reservationRepository.save(reservation);
+
+        mockMvc.perform(get("/api/trajets"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(trajet.getId()))
+                .andExpect(jsonPath("$[0].villeDepart").value("Casablanca"))
+                .andExpect(jsonPath("$[0].villeArrivee").value("Marrakech"))
+                .andExpect(jsonPath("$[0].placesProposees").value(4))
+                .andExpect(jsonPath("$[0].placesRestantes").value(3))
+                .andExpect(jsonPath("$[0].conducteurId").value(conducteur.getId()))
+                .andExpect(jsonPath("$[0].vehiculeId").value(vehicule.getId()))
+                .andExpect(jsonPath("$[0].pointsArret.length()").value(2));
+
+        // Les autres endpoints de /api/trajets restent protégés sans token
+        mockMvc.perform(get("/api/trajets/" + trajet.getId()))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(post("/api/trajets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized());
+    }
 }
