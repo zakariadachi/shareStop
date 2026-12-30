@@ -17,6 +17,8 @@ public interface TrajetService {
 
     TrajetResponseDTO trouverParId(Long id);
 
+    List<TrajetResponseDTO> listerTrajets();
+
     void terminerTrajet(Long trajetId,Long conducteurId);
 
     void annulerTrajet(Long trajetId, Long conducteurId);
